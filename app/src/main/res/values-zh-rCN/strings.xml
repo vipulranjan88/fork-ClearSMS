@@ -206,10 +206,21 @@
     <string name="settings_group_sms">短信</string>
     <string name="settings_group_tabs">标签页</string>
     <string name="settings_group_app">应用</string>
+    <string name="settings_conversation_shortcuts_brief_on">姓名和照片在应用外可见</string>
+    <string name="settings_conversation_shortcuts_brief_off">应用外不显示任何内容</string>
+    <string name="settings_mms_sending_brief">撰写时显示照片和文件选项</string>
+    <string name="settings_app_lock_brief">用锁屏方式打开 Clear SMS</string>
+    <string name="settings_finance_currency_forced_brief">货币不明的金额按 %1$s 读取</string>
+    <string name="settings_info">详细了解：%1$s</string>
+    <string name="settings_turn_on">开启</string>
+    <string name="settings_heading_archive_blocking">归档和屏蔽</string>
+    <string name="settings_heading_sending">发送</string>
+    <string name="settings_heading_conversations">会话</string>
+    <string name="settings_heading_maintenance">维护</string>
     <string name="settings_section_messages">消息</string>
     <string name="settings_archived">已归档消息</string>
-    <string name="settings_archived_summary_on">在收件箱顶部下拉，即可显示已归档的会话。点按打开。</string>
-    <string name="settings_archived_summary_off">关闭：已归档的会话只在这里显示。点按打开。</string>
+    <string name="settings_archived_summary_on">在收件箱下拉即可查看</string>
+    <string name="settings_archived_summary_off">只在这里显示</string>
     <string name="action_show_archived">显示已归档的会话</string>
     <string name="inbox_archived_pull_hint">继续下拉以显示“已归档”</string>
     <string name="inbox_archived_release_hint">松开以显示“已归档”</string>
@@ -316,9 +327,9 @@
     <string name="settings_restore_failed">该文件不是有效的备份</string>
     <string name="settings_restore_failed_reason">恢复失败：%1$s</string>
     <string name="settings_backup_settings">备份设置</string>
-    <string name="settings_backup_settings_summary">将应用设置和你自己的规则保存到你掌控的本地文件</string>
+    <string name="settings_backup_settings_summary">将设置和规则保存到文件</string>
     <string name="settings_restore_settings">恢复设置</string>
-    <string name="settings_restore_settings_summary">从设置备份文件恢复应用设置和你自己的规则</string>
+    <string name="settings_restore_settings_summary">从文件恢复设置和规则</string>
     <string name="settings_backup_settings_done">设置备份已保存</string>
     <string name="settings_backup_settings_failed">设置备份失败</string>
     <string name="settings_restore_settings_done">已应用 %1$d 项设置。</string>
@@ -342,8 +353,8 @@
     <string name="settings_finance_visible_pills_hint">取消勾选即可从财务屏幕移除该筛选标签。全部隐藏会移除整行，只保留月度汇总。</string>
     <string name="settings_alerts_visible_pills_hint">取消勾选即可从提醒屏幕移除该筛选标签。全部隐藏会移除整行并显示所有提醒。</string>
     <string name="settings_inbox_unread_toggle">未读开关</string>
-    <string name="settings_inbox_unread_toggle_on">筛选栏展开时显示在标题旁</string>
-    <string name="settings_inbox_unread_toggle_off">已隐藏 - 不影响未读计数和角标</string>
+    <string name="settings_inbox_unread_toggle_on">显示在标题旁</string>
+    <string name="settings_inbox_unread_toggle_off">已隐藏 - 未读计数保留</string>
     <string name="settings_section_inbox">收件箱</string>
     <string name="settings_section_finance">财务</string>
     <string name="settings_section_alerts">提醒</string>
@@ -351,9 +362,9 @@
     <string name="settings_show_finance_tab">显示财务标签页</string>
     <string name="settings_show_alerts_tab">显示提醒标签页</string>
     <string name="settings_show_tab_on">显示在底部导航栏</string>
-    <string name="settings_show_inbox_tab_off">已隐藏 - 消息仍会接收和归类</string>
-    <string name="settings_show_finance_tab_off">已隐藏 - 交易仍会提取</string>
-    <string name="settings_show_alerts_tab_off">已隐藏 - 账单和提醒仍会跟踪</string>
+    <string name="settings_show_inbox_tab_off">已隐藏 - 仍会接收消息</string>
+    <string name="settings_show_finance_tab_off">已隐藏 - 仍会读取交易</string>
+    <string name="settings_show_alerts_tab_off">已隐藏 - 仍会跟踪账单</string>
     <string name="settings_last_section_kept">至少要保留一个标签页 - 请先启用另一个标签页</string>
     <string name="settings_section_appearance">外观</string>
     <string name="settings_logo_background">标志背景</string>
@@ -368,7 +379,7 @@
     <string name="settings_show_rich_avatars_on">联系人照片和发送方品牌标志</string>
     <string name="settings_show_rich_avatars_off">纯图标和首字母头像</string>
     <string name="settings_message_text_size">消息文字大小</string>
-    <string name="settings_message_text_size_summary">%1$s · Android 自身的字体大小设置已生效；此项在其基础上叠加</string>
+    <string name="settings_message_text_size_summary">%1$s · 在 Android 字体大小上叠加</string>
     <string name="message_text_size_small">小</string>
     <string name="message_text_size_default">默认</string>
     <string name="message_text_size_large">大</string>
@@ -385,25 +396,25 @@
     <string name="settings_selection_action_order_summary">选择消息时，决定哪些操作显示在操作栏中；前三个会显示，其余归入“更多选项”</string>
     <string name="settings_direct_call">直接拨号</string>
     <string name="settings_direct_call_summary">会话中的“通话”按钮和通知上的“通话”按钮会立即拨出 - 不打开拨号盘，也无确认。关闭时，会打开拨号盘并填入号码，由你按下拨号。需要电话权限，开启时会请求该权限</string>
-    <string name="settings_direct_call_short_summary">立即拨出，不显示确认，而不是打开拨号盘</string>
+    <string name="settings_direct_call_short_summary">立即拨出，无需确认</string>
     <string name="settings_direct_call_denied">未授予电话权限，因此直接拨号保持关闭。通话将打开拨号盘</string>
     <string name="settings_direct_call_revoked">由于电话权限已被移除，直接拨号已关闭。通话将打开拨号盘</string>
     <string name="selection_action_order_drag_hint">拖动把手可重新排序。前三个位于操作栏中，其余归入“更多选项”。选中多条消息时，单条消息的操作会隐藏，下一个操作会前移。</string>
-    <string name="settings_show_transaction_details_summary">默认关闭。开启后，在会话中点按银行或验证码消息时，还会显示解析出的详情卡（金额、商户、账户）</string>
+    <string name="settings_show_transaction_details_summary">点按银行或验证码消息查看</string>
     <string name="settings_strip_accents">发送时去除变音符号</string>
-    <string name="settings_strip_accents_summary">自动将带变音符号的字母替换为普通字母（č→c），仅在能让短信按更少条数发送时才进行</string>
+    <string name="settings_strip_accents_summary">能减少短信条数时将 č 改为 c</string>
     <string name="settings_mms_sending">发送图片消息</string>
     <string name="settings_mms_sending_summary">在输入框的添加菜单中提供“照片”“相机”和“任意文件”，以便通过彩信发送图片和文件。如果你的运营商不再支持发送彩信，请关闭此项 - 接收不受影响，插入联系人为文本仍然可用</string>
     <string name="settings_delayed_send">发送前延迟</string>
-    <string name="settings_delayed_send_summary">按下发送后，将每条消息保留几秒钟，以便你取消并修正错别字</string>
+    <string name="settings_delayed_send_summary">发送后有几秒钟可以取消</string>
     <string name="settings_delayed_send_delay">发送延迟</string>
     <string name="settings_delayed_send_seconds">%1$d 秒</string>
     <string name="delayed_send_pending">%1$d 秒后发送</string>
     <string name="delayed_send_cancel">取消</string>
 
     <string name="settings_show_balance">显示余额</string>
-    <string name="settings_show_balance_on">财务标签页中可见余额</string>
-    <string name="settings_show_balance_off">余额将保持隐藏，直到你用设备锁屏解锁</string>
+    <string name="settings_show_balance_on">在财务中可见</string>
+    <string name="settings_show_balance_off">解锁前隐藏</string>
     <string name="balance_hidden">余额已隐藏</string>
     <string name="balance_show_balances">显示余额</string>
     <string name="balance_hide_balances">隐藏余额</string>
@@ -424,7 +435,7 @@
     </plurals>
     <string name="settings_app_relock_screen_off">屏幕关闭时</string>
     <string name="settings_hide_notification_text">在通知中隐藏消息内容</string>
-    <string name="settings_hide_notification_text_summary">开启“锁定应用”后，通知只显示是谁发来的，不显示内容。验证码仍会显示。</string>
+    <string name="settings_hide_notification_text_summary">需开启“锁定应用”，验证码仍会显示</string>
     <string name="app_lock_no_lock_text">锁定应用需要设备锁屏（PIN、图案或密码）。请先在系统设置中设置。</string>
     <string name="app_lock_unavailable_text">设备身份验证暂时不可用。Clear SMS 将保持锁定 - 请稍后再试。</string>
     <string name="app_lock_title">Clear SMS 已锁定</string>
@@ -446,9 +457,9 @@
     <string name="settings_notification_actions_none">无</string>
     <string name="settings_notification_actions_hint">最多选择 3 个 - Android 在通知上最多显示 3 个按钮。</string>
     <string name="settings_transaction_notifications">交易通知</string>
-    <string name="settings_transaction_notifications_summary">显示解析后的金额，而不是原始消息</string>
+    <string name="settings_transaction_notifications_summary">显示金额，而不是原始消息</string>
     <string name="settings_system_notifications">自定义通知</string>
-    <string name="settings_system_notifications_summary">打开 Android 中 Clear SMS 的设置 - 每个类别的声音、振动和重要程度都在那里</string>
+    <string name="settings_system_notifications_summary">在 Android 中设置声音、振动和重要程度</string>
     <string name="settings_system_notifications_no_handler">此设备没有通知设置界面</string>
     <string name="settings_swipe_right">右滑操作</string>
     <string name="settings_swipe_left">左滑操作</string>
@@ -473,7 +484,7 @@
     <string name="swipe_action_none">不做任何操作</string>
     <string name="swipe_action_toggle_read">切换已读/未读</string>
     <string name="settings_sort_again">重新归类消息</string>
-    <string name="settings_sort_again_summary">对全部消息重新执行归类，并刷新财务和提醒</string>
+    <string name="settings_sort_again_summary">更新分类、财务和提醒</string>
     <string name="settings_sort_confirm">将使用当前规则重新归类所有消息，并刷新财务交易和提醒。你的备注和信用卡额度会保留。这可能需要一些时间。</string>
     <string name="settings_sort_go">归类</string>
     <string name="settings_sort_done">收件箱已归类</string>
@@ -483,11 +494,11 @@
     <string name="compose_change_recipient">更改收件人</string>
     <string name="settings_section_otp">验证码</string>
     <string name="settings_otp_auto_copy">自动复制</string>
-    <string name="settings_otp_auto_copy_summary">自动将收到的验证码复制到剪贴板</string>
+    <string name="settings_otp_auto_copy_summary">将新验证码复制到剪贴板</string>
     <string name="settings_otp_auto_delete">自动删除验证码</string>
     <string name="settings_otp_size">验证码显示大小</string>
     <string name="settings_clear_otp">清除较早的验证码</string>
-    <string name="settings_clear_otp_summary">一次性清理 - 立即删除，不会保存</string>
+    <string name="settings_clear_otp_summary">立即删除，仅此一次</string>
     <string name="settings_clear_otp_note">仅立即执行一次 - 这不是保存的设置。如需定期清理，请使用上方的“自动删除验证码”。</string>
     <string name="clear_otp_all">全部</string>
     <string name="clear_otp_1_day">超过 1 天</string>
@@ -525,7 +536,7 @@
     <string name="settings_default_finance_filter">默认财务筛选</string>
     <string name="settings_finance_currency">货币</string>
     <string name="settings_finance_currency_auto">自动</string>
-    <string name="settings_finance_currency_auto_summary">优先从短信中识别，否则按 SIM 卡或设备所在地区</string>
+    <string name="settings_finance_currency_auto_summary">根据短信、SIM 卡或地区</string>
     <string name="settings_finance_currency_forced_summary">没有明确货币的金额将按 %1$s 读取。使用“重新归类消息”可重新读取较早的消息。</string>
     <string name="settings_source_code">源代码</string>
     <string name="settings_source_code_summary">在 GitHub 上查看项目</string>
@@ -535,7 +546,7 @@
     <string name="settings_donate_upi">UPI</string>
     <string name="settings_donate_upi_summary">通过 UPI 付款支持应用开发</string>
     <string name="settings_star_on_github">在 GitHub 上加星</string>
-    <string name="settings_star_on_github_summary">免费且只需一秒 - 星标能帮助更多人发现这个应用</string>
+    <string name="settings_star_on_github_summary">免费，并能帮助他人发现这个应用</string>
     <string name="settings_link_no_handler">找不到可打开此链接的应用</string>
     <string name="link_scam_title">打开可疑消息中的链接？</string>
     <string name="link_scam_body">此消息被标记为可能的诈骗。诈骗消息中的链接用于窃取钱财和个人信息。\n\n%1$s</string>
@@ -720,8 +731,8 @@
     </plurals>
 
     <string name="settings_recycle_bin">回收站</string>
-    <string name="settings_recycle_bin_summary_on">已删除的消息会在此保留 30 天。点按打开。</string>
-    <string name="settings_recycle_bin_summary_off">关闭 - 已删除的消息会被永久移除。点按打开。</string>
+    <string name="settings_recycle_bin_summary_on">保留 30 天</string>
+    <string name="settings_recycle_bin_summary_off">关闭 - 永久删除</string>
 
     <string name="bin_title">回收站</string>
     <string name="bin_empty_title">回收站是空的</string>
@@ -763,7 +774,7 @@
     <string name="avatar_sender_logo">%1$s 标志</string>
 
     <string name="settings_share_logs">分享诊断日志</string>
-    <string name="settings_share_logs_summary">预览并发送应用自身的日志，以帮助修复错误。绝不包含消息文本、号码或姓名。</string>
+    <string name="settings_share_logs_summary">绝不包含消息、号码或姓名</string>
     <string name="diagnostics_intro">此报告包含应用的近期活动（它做了什么，而不是你的消息内容）以及基本的设备信息。请阅读下面的预览 - 它与将要分享的内容完全一致。</string>
     <string name="diagnostics_window">包含范围</string>
     <string name="diagnostics_window_minutes">最近 %1$d 分钟</string>

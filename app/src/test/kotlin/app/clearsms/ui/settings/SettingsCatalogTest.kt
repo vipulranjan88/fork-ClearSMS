@@ -152,9 +152,6 @@ class SettingsCatalogTest {
                 "Block & allow list",
                 // The gentler sibling of the block list, directly under it.
                 "Muted senders",
-                // Launcher shortcuts (GitHub #81), right after the two lists
-                // that decide what the launcher may ever be shown.
-                "Conversations in app shortcuts and sharing",
                 // Moved in from the top level: it is part of every message sent.
                 "SMS signature",
                 "Strip accents when sending",
@@ -163,6 +160,8 @@ class SettingsCatalogTest {
                 "Send picture messages",
                 "Delay before sending",
                 "Sending delay",
+                // Launcher shortcuts (GitHub #81) lead the Conversations heading.
+                "Conversations in app shortcuts and sharing",
                 "Show extracted message details",
                 "Sort messages by",
                 "Message action order",
@@ -441,10 +440,9 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `conversation shortcuts follows the muted senders row and is searchable`() {
-        val messagesRows = SettingsItem.entries.filter { it.section == SettingsSection.MESSAGES }
-        assertThat(messagesRows.indexOf(SettingsItem.CONVERSATION_SHORTCUTS))
-            .isEqualTo(messagesRows.indexOf(SettingsItem.MUTED_SENDERS) + 1)
+    fun `conversation shortcuts leads the Conversations heading and is searchable`() {
+        assertThat(SettingsItem.entries.first { it.heading == SettingsHeading.CONVERSATIONS })
+            .isEqualTo(SettingsItem.CONVERSATION_SHORTCUTS)
         assertThat(search("shortcuts")).containsExactly(SettingsItem.CONVERSATION_SHORTCUTS)
         assertThat(search("app shortcuts")).containsExactly(SettingsItem.CONVERSATION_SHORTCUTS)
         // One switch covers the launcher menu AND Direct Share (the same
@@ -790,6 +788,27 @@ class SettingsCatalogTest {
         val status = screen.substringAfter("private fun sectionStatus(").substringBefore("\n    }\n")
         assertThat(Regex("SettingsSection\\.(\\w+) ->").findAll(status).map { it.groupValues[1] }.toList())
             .containsExactly("APPEARANCE", "BACKUP", "AUTO_FORWARD")
+    }
+
+    @Test
+    fun `every Messages row sits under one of four headings, each shown once, and no other screen has any`() {
+        val messages = SettingsSection.MESSAGES.items
+        val headings = messages.map { checkNotNull(it.heading) { "$it has no heading" } }
+        assertThat(headings.zipWithNext().count { (a, b) -> a != b }).isEqualTo(3)
+        assertThat(headings.distinct().map { context.getString(it.titleRes) })
+            .containsExactly("Archive & blocking", "Sending", "Conversations", "Maintenance")
+            .inOrder()
+        assertThat((SettingsItem.entries - messages.toSet()).mapNotNull { it.heading }).isEmpty()
+    }
+
+    @Test
+    fun `turning Direct call on explains itself first, turning it off does not`() {
+        val screen = File(sourceRoot, "ui/settings/SettingsScreen.kt").readText()
+        val row = screen.substringAfter("SettingsItem.DIRECT_CALL -> {").substringBefore("SettingsItem.SORT_AGAIN -> {")
+        assertThat(row).contains("if (on) openDialog(SettingsDialog.DIRECT_CALL_CONFIRM) else onDirectCall(false)")
+        val dialog = screen.substringAfter("SettingsDialog.DIRECT_CALL_CONFIRM -> {").substringBefore("SettingsDialog.SORT_CONFIRM -> {")
+        assertThat(dialog).contains("R.string.settings_direct_call_summary")
+        assertThat(dialog).contains("setDirectCall(true)")
     }
 
     @Test

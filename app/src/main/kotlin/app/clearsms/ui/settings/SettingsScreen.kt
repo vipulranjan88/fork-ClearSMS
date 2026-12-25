@@ -148,6 +148,7 @@ private enum class SettingsDialog {
     MUTED_SENDERS,
     BACKUP_FREQUENCY,
     SORT_CONFIRM,
+    DIRECT_CALL_CONFIRM,
     APP_RELOCK_DELAY,
     APP_LOCK_NO_SCREEN_LOCK,
     APP_LOCK_UNAVAILABLE,
@@ -174,6 +175,8 @@ internal class SettingsRowEntry(
     val item: SettingsItem? = null,
     /** What a tap on a plain row does; null for rows with a control of their own. */
     val onClick: (() -> Unit)? = null,
+    /** The full explanation behind the row's info button; the search reads it too. */
+    val info: String? = null,
     val content: @Composable (leadingIcon: ImageVector?) -> Unit,
 )
 
@@ -402,7 +405,7 @@ fun SettingsSectionScreen(
             SettingsRowList(
                 rows = rows.filter { it.section == section },
                 busy = busy,
-                header = { null },
+                header = { it.item?.heading?.titleRes },
                 // Sub-screen rows stay plain: only the root screen carries icons.
                 leadingIcon = { null },
                 isHighlightTarget = { row -> highlight != null && row.item == highlight },
@@ -424,7 +427,7 @@ internal fun searchSettingsRows(
     query: String,
 ): List<SettingsRowEntry> {
     val sectionTitles = SettingsItem.entries.associateWith { item -> item.searchSectionTitles.map { stringResource(it) }.joinToString(" ") }
-    return filterSettingsRows(rows, query, { it.title }) { "${sectionTitles[it.item].orEmpty()} ${it.summary}" }
+    return filterSettingsRows(rows, query, { it.title }) { "${sectionTitles[it.item].orEmpty()} ${it.summary} ${it.info.orEmpty()}" }
 }
 
 /** The one thing worth knowing about a section before opening it, or null. */
@@ -1160,6 +1163,25 @@ private fun SettingsRowsHost(
             )
         }
 
+        SettingsDialog.DIRECT_CALL_CONFIRM -> {
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.settings_direct_call)) },
+                text = { Text(stringResource(R.string.settings_direct_call_summary)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            dialog = null
+                            setDirectCall(true)
+                        },
+                    ) { Text(stringResource(R.string.settings_turn_on)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) }
+                },
+            )
+        }
+
         SettingsDialog.SORT_CONFIRM -> {
             AlertDialog(
                 onDismissRequest = { dialog = null },
@@ -1302,9 +1324,10 @@ private fun settingsRowEntries(
         title: String,
         summary: String,
         checked: Boolean,
+        info: String? = null,
         onToggle: (Boolean) -> Unit,
-    ) = SettingsRowEntry(section, title, summary) { leadingIcon ->
-        ToggleRow(title = title, subtitle = summary, checked = checked, onToggle = onToggle, leadingIcon = leadingIcon)
+    ) = SettingsRowEntry(section, title, summary, info = info) { leadingIcon ->
+        ToggleRow(title = title, subtitle = summary, checked = checked, onToggle = onToggle, leadingIcon = leadingIcon, info = info)
     }
 
     // A disabled section contributes only its "Show … tab" toggle (the
@@ -1407,7 +1430,8 @@ private fun settingsRowEntries(
                     toggle(
                         section = section,
                         title = title,
-                        summary = stringResource(R.string.settings_mms_sending_summary),
+                        summary = stringResource(R.string.settings_mms_sending_brief),
+                        info = stringResource(R.string.settings_mms_sending_summary),
                         checked = state.mmsSendingEnabled,
                         onToggle = viewModel::setMmsSendingEnabled,
                     )
@@ -1462,9 +1486,11 @@ private fun settingsRowEntries(
                     toggle(
                         section = section,
                         title = title,
-                        summary = stringResource(R.string.settings_direct_call_summary),
+                        summary = stringResource(R.string.settings_direct_call_short_summary),
+                        info = stringResource(R.string.settings_direct_call_summary),
                         checked = state.directCall,
-                        onToggle = onDirectCall,
+                        // On explains itself first: calls then start at a tap.
+                        onToggle = { on -> if (on) openDialog(SettingsDialog.DIRECT_CALL_CONFIRM) else onDirectCall(false) },
                     )
                 }
 
@@ -1614,6 +1640,14 @@ private fun settingsRowEntries(
                         section = section,
                         title = title,
                         summary =
+                            stringResource(
+                                if (state.conversationShortcuts) {
+                                    R.string.settings_conversation_shortcuts_brief_on
+                                } else {
+                                    R.string.settings_conversation_shortcuts_brief_off
+                                },
+                            ),
+                        info =
                             stringResource(
                                 if (state.conversationShortcuts) {
                                     R.string.settings_conversation_shortcuts_on
@@ -1791,8 +1825,9 @@ private fun settingsRowEntries(
                         title = title,
                         summary =
                             stringResource(
-                                if (paused) R.string.app_lock_paused_banner else R.string.settings_app_lock_summary,
+                                if (paused) R.string.app_lock_paused_banner else R.string.settings_app_lock_brief,
                             ),
+                        info = stringResource(R.string.settings_app_lock_summary),
                         checked = privacy.appLockEnabled,
                         onToggle = onAppLock,
                     )
@@ -1855,13 +1890,19 @@ private fun settingsRowEntries(
                 }
 
                 SettingsItem.FINANCE_CURRENCY -> {
-                    row(
-                        section,
-                        title,
-                        state.financeCurrency?.let { code ->
-                            stringResource(R.string.settings_finance_currency_forced_summary, currencyOptionLabel(code))
-                        } ?: stringResource(R.string.settings_finance_currency_auto_summary),
-                    ) { openDialog(SettingsDialog.FINANCE_CURRENCY) }
+                    val forced = state.financeCurrency?.let { currencyOptionLabel(it) }
+                    val currencySummary =
+                        forced?.let { stringResource(R.string.settings_finance_currency_forced_brief, it) }
+                            ?: stringResource(R.string.settings_finance_currency_auto_summary)
+                    val currencyInfo = forced?.let { stringResource(R.string.settings_finance_currency_forced_summary, it) }
+                    SettingsRowEntry(section, title, currencySummary, info = currencyInfo) {
+                        SettingRow(
+                            title = title,
+                            subtitle = currencySummary,
+                            onClick = { openDialog(SettingsDialog.FINANCE_CURRENCY) },
+                            info = currencyInfo,
+                        )
+                    }
                 }
 
                 SettingsItem.SHOW_ALERTS_TAB -> {
@@ -2026,7 +2067,7 @@ private fun settingsRowEntries(
                     row(section, title, stringResource(R.string.settings_licenses_summary), onLicenses)
                 }
             }
-        SettingsRowEntry(entry.section, entry.title, entry.summary, item, entry.onClick, entry.content)
+        SettingsRowEntry(entry.section, entry.title, entry.summary, item, entry.onClick, entry.info, entry.content)
     }
 }
 
@@ -2144,6 +2185,7 @@ private fun SettingRow(
     subtitle: String?,
     onClick: () -> Unit,
     leadingIcon: ImageVector? = null,
+    info: String? = null,
 ) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
@@ -2159,6 +2201,7 @@ private fun SettingRow(
                     )
                 }
             },
+        trailingContent = info?.let { { SettingsInfoButton(title, it) } },
     )
 }
 
@@ -2179,6 +2222,7 @@ private fun ToggleRow(
     checked: Boolean,
     onToggle: (Boolean) -> Unit,
     leadingIcon: ImageVector? = null,
+    info: String? = null,
 ) {
     ListItem(
         modifier = Modifier.clickable { onToggle(!checked) },
@@ -2191,7 +2235,12 @@ private fun ToggleRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onToggle) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (info != null) SettingsInfoButton(title, info)
+                Switch(checked = checked, onCheckedChange = onToggle)
+            }
+        },
     )
 }
 
