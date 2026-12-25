@@ -55,6 +55,7 @@ object Routes {
     const val DIAGNOSTICS = "settings/diagnostics"
     const val RULES = "rules"
     const val AUTO_FORWARD = "autoForward"
+    const val TELEGRAM_SETUP = "autoForward/telegram"
     const val FORWARD_EDITOR = "autoForward/edit?ruleId={ruleId}"
 
     /** The auto-forward editor; blank [ruleId] creates a new forward. */

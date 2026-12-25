@@ -12,7 +12,7 @@ Two ways to contribute:
 2. **Email from the app** - in the app, go to *Settings → Rules → Share rules with
    developer*. This composes an email with your exported rules JSON attached; reviewed
    submissions are incorporated into the next release. There are no runtime rule
-   downloads - the app stays fully offline.
+   downloads - the app fetches nothing from the internet.
 
 Want a fully populated app for testing or screenshots without using real
 messages? Replay the synthetic demo corpus into an emulator - see
@@ -169,8 +169,7 @@ upstream MIT licence texts are reproduced in [NOTICE](../NOTICE).
 On the legal position: the upstream MIT licences cover those projects'
 packaging of the files - the logos themselves remain trademarks of the
 banks and merchants they identify, and are bundled solely to label message
-senders in your own inbox. Logos are never fetched at runtime (the app
-requests no network permission); brands without bundled artwork get the
+senders in your own inbox. Logos are never fetched at runtime; brands without bundled artwork get the
 generated brand tiles described above.
 
 The avatar fallback chain, in order: contact photo → bundled logo →

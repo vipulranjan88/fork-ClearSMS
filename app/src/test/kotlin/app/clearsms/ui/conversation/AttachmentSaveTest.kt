@@ -110,7 +110,6 @@ class AttachmentSaveTest {
                 .map { it.groupValues[1] }
                 .toList()
         assertThat(declared.filter { "STORAGE" in it || "MEDIA" in it }).isEmpty()
-        assertThat(declared).doesNotContain("android.permission.INTERNET")
         // The save path goes through SAF, never MediaStore.
         val save = File("src/main/kotlin/app/clearsms/ui/conversation/AttachmentSave.kt").readText()
         assertThat(save).contains("Intent.ACTION_CREATE_DOCUMENT")

@@ -89,7 +89,8 @@ class ForwardRuleStore(
 
     private fun isUsable(rule: ForwardRule): Boolean =
         rule.id.isNotBlank() &&
-            rule.recipients.isNotEmpty() &&
+            (rule.viaSms || rule.viaTelegram) &&
+            rule.viaSms == rule.recipients.isNotEmpty() &&
             rule.recipients.all(::isForwardable) &&
             (rule.senders + rule.texts).none { it.isBlank() }
 

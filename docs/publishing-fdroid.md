@@ -124,7 +124,8 @@ Notes for reviewers (worth repeating in the merge-request description):
   `app/src/main/assets/sender_ids.db`. Both are in-repo and auditable. Note
   that only paths the scanner actually flags may be listed: an unused
   `scanignore` entry is a hard error (`Unused scanignore path: ...`).
-- The app requests no INTERNET permission; the bundled brand logos under
+- The app requests the INTERNET permission for opt-in Telegram forwarding only
+  (`docs/auto-forward.md`); expect the `NonFreeNet` anti-feature. The bundled brand logos under
   `app/src/main/assets/logos/` are MIT-licensed artwork with provenance in
   `app/src/main/assets/logos/MANIFEST.md` and licence texts in `NOTICE`.
 - `gradle-wrapper.jar` is the official Gradle wrapper (CI validates its

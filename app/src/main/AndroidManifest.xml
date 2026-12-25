@@ -34,6 +34,14 @@
          permission is declared. -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
 
+    <!-- Opt-in Telegram forwarding (Settings → Auto-forward, not connected by
+         default): sends the copies the user asked for to the user's own bot at
+         api.telegram.org. Android cannot declare this conditionally either, so
+         every install has it. Nothing else in the app may use the internet;
+         TelegramApiTest enforces that, and docs/auto-forward.md
+         explains it. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Package visibility (Android 11+): lets FrameworkMmsGateway ask the
          platform WHICH package will read a staged outgoing MMS PDU (the
          carrier/OEM CarrierMessagingService) so the read grant lands on the

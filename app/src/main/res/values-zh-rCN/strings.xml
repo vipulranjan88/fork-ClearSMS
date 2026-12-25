@@ -268,7 +268,7 @@
     <string name="onboarding_welcome_body">你的收件箱，井然有序。消息自动归类，交易自动记录，验证码自动呈现 - 全部在这台设备上完成。没有服务器，没有广告，没有追踪。</string>
     <string name="onboarding_get_started">开始使用</string>
     <string name="onboarding_permissions_title">权限</string>
-    <string name="onboarding_permissions_body">Clear SMS 需要短信权限来归类你的消息，需要联系人权限来识别你认识的人。任何内容都不会离开你的手机。</string>
+    <string name="onboarding_permissions_body">Clear SMS 需要短信权限来归类你的消息，需要联系人权限来识别你认识的人。除非你自己选择发送，否则任何内容都不会离开你的手机。</string>
     <string name="onboarding_grant_permissions">授予权限</string>
     <string name="onboarding_default_sms_title">将 Clear SMS 设为短信应用</string>
     <string name="onboarding_default_sms_body">要接收和发送消息，Clear SMS 必须成为你的默认短信应用。你可以随时改回。</string>
@@ -530,7 +530,7 @@
     <string name="settings_permissions">权限</string>
     <string name="settings_permissions_summary">为什么需要每项权限</string>
     <string name="settings_privacy_policy">隐私政策</string>
-    <string name="settings_privacy_policy_summary">一切都留在你的设备上</string>
+    <string name="settings_privacy_policy_summary">除非你转发，否则一切都留在设备上</string>
     <string name="settings_licenses">开源许可</string>
     <string name="settings_licenses_summary">此应用使用的库</string>
     <string name="settings_default_finance_filter">默认财务筛选</string>
@@ -582,7 +582,7 @@
     <string name="settings_search_empty">没有设置匹配“%1$s”</string>
 
     <string name="privacy_ondevice_title">所有处理都在你的设备上完成</string>
-    <string name="privacy_ondevice_body">归类、验证码提取和交易解析完全在这部手机上运行。Clear SMS 没有服务器，运行时也不会发起任何网络请求。你的消息永远不会被上传、分享或在其他地方分析。</string>
+    <string name="privacy_ondevice_body">归类、验证码提取和交易解析完全在这部手机上运行。Clear SMS 没有服务器，只有在你为自动转发连接 Telegram 时才会使用互联网。除此之外，你的消息永远不会被上传、分享或在其他地方分析。</string>
     <string name="privacy_no_network_title">无数据分析、无追踪、无广告</string>
     <string name="privacy_no_network_body">此应用不包含任何分析 SDK、会上传数据的崩溃报告器、广告框架或专有服务。</string>
     <string name="privacy_backups_title">备份属于你</string>

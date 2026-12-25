@@ -1,10 +1,12 @@
 package app.clearsms.sms
 
 import app.clearsms.data.forward.ForwardPlanner
+import app.clearsms.data.forward.ForwardRule
 import app.clearsms.data.forward.ForwardRuleStore
 import app.clearsms.diagnostics.Diag
 import app.clearsms.diagnostics.DiagField.Companion.count
 import app.clearsms.diagnostics.DiagField.Companion.flag
+import app.clearsms.telegram.TelegramOutbox
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -16,7 +18,8 @@ import javax.inject.Singleton
  * never throws, so forwarding cannot harm receiving.
  *
  * Copies go through [SmsSender], so each one is an ordinary sent message in
- * the conversation with its recipient, with status and retry.
+ * the conversation with its recipient, with status and retry. A copy for
+ * Telegram is only queued here: it needs internet, and receiving must not wait.
  */
 @Singleton
 class AutoForwarder
@@ -25,6 +28,7 @@ class AutoForwarder
         private val store: ForwardRuleStore,
         private val smsSender: SmsSender,
         private val subscriptions: SubscriptionSource,
+        private val telegram: TelegramOutbox,
     ) {
         suspend fun onReceived(
             sender: String,
@@ -32,7 +36,9 @@ class AutoForwarder
             subscriptionId: Int?,
         ) {
             try {
-                val copies = ForwardPlanner.copiesFor(store.rules.first(), sender, body, subscriptionId)
+                val rules = store.rules.first()
+                queueForTelegram(rules, sender, body, subscriptionId)
+                val copies = ForwardPlanner.copiesFor(rules, sender, body, subscriptionId)
                 if (copies.isEmpty()) return
                 val sims = subscriptions.activeSims()
                 val text = ForwardPlanner.copyText(sender, body)
@@ -57,6 +63,23 @@ class AutoForwarder
                 throw e
             } catch (e: Exception) {
                 Diag.e(TAG, "auto forward failed", e)
+            }
+        }
+
+        /** On its own, so that a problem here never stops the SMS copies. */
+        private suspend fun queueForTelegram(
+            rules: List<ForwardRule>,
+            sender: String,
+            body: String,
+            subscriptionId: Int?,
+        ) {
+            if (!ForwardPlanner.goesToTelegram(rules, sender, body, subscriptionId)) return
+            try {
+                telegram.enqueue(ForwardPlanner.copyText(sender, body))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Diag.e(TAG, "queueing for Telegram failed", e)
             }
         }
 

@@ -145,4 +145,26 @@ class ForwardRuleStoreTest {
             assertThat(ForwardRuleStore.isForwardable(it)).isFalse()
         }
     }
+
+    @Test
+    fun `forwards saved before Telegram existed go by SMS`() {
+        val store = ForwardRuleStore(InMemoryPreferencesDataStore(), Json)
+        val old = Json.parseToJsonElement("""[{"id":"a","name":"Bank","recipients":["+15550001111"]}]""")
+
+        with(store.fromJson(old)!!.single()) {
+            assertThat(viaSms).isTrue()
+            assertThat(viaTelegram).isFalse()
+        }
+    }
+
+    @Test
+    fun `a file cannot bring a forward that goes nowhere`() {
+        val store = ForwardRuleStore(InMemoryPreferencesDataStore(), Json)
+        val telegram = ForwardRule("a", "T", emptyList(), viaSms = false, viaTelegram = true)
+
+        assertThat(store.fromJson(store.toJson(listOf(telegram)))).containsExactly(telegram)
+        assertThat(store.fromJson(store.toJson(listOf(telegram.copy(viaTelegram = false))))).isNull()
+        assertThat(store.fromJson(store.toJson(listOf(telegram.copy(viaSms = true))))).isNull()
+        assertThat(telegram.isDuplicateOf(telegram.copy(id = "b", viaTelegram = false, viaSms = true))).isFalse()
+    }
 }

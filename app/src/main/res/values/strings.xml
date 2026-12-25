@@ -304,7 +304,7 @@
     <string name="onboarding_welcome_body">Your inbox, organized. Messages are categorized, transactions tracked and OTPs surfaced - entirely on this device. No servers, no ads, no tracking.</string>
     <string name="onboarding_get_started">Get started</string>
     <string name="onboarding_permissions_title">Permissions</string>
-    <string name="onboarding_permissions_body">Clear SMS needs SMS access to organize your messages, and contacts access to recognize people you know. Nothing ever leaves your phone.</string>
+    <string name="onboarding_permissions_body">Clear SMS needs SMS access to organize your messages, and contacts access to recognize people you know. Nothing leaves your phone unless you choose to send it.</string>
     <string name="onboarding_grant_permissions">Grant permissions</string>
     <string name="onboarding_default_sms_title">Make Clear SMS your SMS app</string>
     <string name="onboarding_default_sms_body">To receive and send messages, Clear SMS must be your default SMS app. You can switch back at any time.</string>
@@ -571,12 +571,12 @@
     <string name="auto_forward_title">Auto-forward</string>
     <!-- Under Auto-forward on the main settings page: how many are switched on. -->
     <string name="auto_forward_active">%1$d on</string>
-    <string name="auto_forward_summary">Send copies of chosen incoming SMS to other numbers</string>
+    <string name="auto_forward_summary">Send copies of chosen SMS to other numbers or Telegram</string>
     <string name="auto_forward_new">New forward</string>
     <string name="auto_forward_edit">Edit forward</string>
     <string name="auto_forward_default_name">Forward %1$d</string>
     <string name="auto_forward_empty_title">Nothing is forwarded</string>
-    <string name="auto_forward_empty_subtitle">Add a forward to send copies of incoming SMS to another number.</string>
+    <string name="auto_forward_empty_subtitle">Add a forward to send copies of incoming SMS to another number or to Telegram.</string>
     <string name="auto_forward_not_default_app">Clear SMS is not your default SMS app, so nothing is forwarded right now.</string>
     <string name="auto_forward_name">Name</string>
     <string name="auto_forward_recipients">Forward to</string>
@@ -595,11 +595,51 @@
     <string name="auto_forward_add">Add</string>
     <string name="auto_forward_remove_entry">Remove %1$s</string>
     <string name="auto_forward_everything_warning">Without a sender or text, every SMS is forwarded, including one-time codes and bank messages.</string>
-    <string name="auto_forward_cost_note">Each copy is a normal SMS sent from your phone, so your carrier may charge for it. Picture messages and messages from blocked senders are not forwarded.</string>
+    <string name="auto_forward_cost_note">Each copy is a normal SMS sent from your phone, so your carrier may charge for it.</string>
     <string name="auto_forward_error_no_recipient">Add at least one number to forward to</string>
     <string name="auto_forward_error_invalid_recipient">\"%1$s\" is not a full phone number</string>
     <string name="auto_forward_error_no_sim">Choose which SIM sends the copies</string>
-    <string name="auto_forward_error_duplicate">\"%1$s\" already forwards exactly this. Change a number, SIM or filter.</string>
+    <string name="auto_forward_error_duplicate">\"%1$s\" already forwards exactly this. Change where it goes, a SIM or a filter.</string>
+    <string name="auto_forward_ways">Forward by</string>
+    <string name="auto_forward_way_sms">SMS</string>
+    <string name="auto_forward_way_sms_detail">To one or more phone numbers</string>
+    <string name="auto_forward_error_no_way">Choose SMS, Telegram or both</string>
+    <string name="auto_forward_error_telegram">Connect Telegram first, or switch it off for this forward</string>
+    <string name="auto_forward_not_forwarded_note">Picture messages and messages from blocked senders are not forwarded.</string>
+    <string name="telegram_not_connected">Not connected</string>
+    <string name="telegram_unfinished">Not connected yet. Tap to finish.</string>
+    <string name="telegram_connect">Connect Telegram</string>
+    <string name="telegram_connected_to">Connected to %1$s</string>
+    <string name="telegram_through_bot">Copies arrive in Telegram from your bot @%1$s.</string>
+    <string name="telegram_rule_not_connected">Telegram is not connected, so nothing is sent there.</string>
+    <string name="telegram_last_failed">The last copy was not delivered: %1$s</string>
+    <string name="telegram_step_bot">1. Copies are sent by a Telegram bot that belongs to you. Open BotFather, send it /newbot, then choose a name and a username ending in \"bot\".</string>
+    <string name="telegram_open_botfather">Open BotFather</string>
+    <string name="telegram_step_key">2. BotFather answers with a key (token). Copy its message and paste it here.</string>
+    <string name="telegram_key">Bot key</string>
+    <string name="telegram_continue">Continue</string>
+    <string name="telegram_step_start">3. Open your bot @%1$s and press Start, so it knows where to send the copies. Then come back here.</string>
+    <string name="telegram_open_bot">Open my bot</string>
+    <string name="telegram_check">I pressed Start</string>
+    <string name="telegram_other_bot">Use another bot</string>
+    <string name="telegram_send_test">Send a test message</string>
+    <string name="telegram_test_text">Clear SMS is connected. Forwarded messages will arrive here.</string>
+    <string name="telegram_test_sent">Test message sent. Check Telegram.</string>
+    <string name="telegram_disconnect">Disconnect</string>
+    <string name="telegram_disconnect_title">Disconnect Telegram?</string>
+    <string name="telegram_disconnect_text">Nothing more is sent to Telegram, and the bot key is removed from this phone. Copies already in Telegram stay there.</string>
+    <string name="telegram_privacy_note">Telegram copies go over the internet. Telegram stores them and could read them, because bot chats are not end-to-end encrypted. Think twice before sending one-time codes or bank messages there.</string>
+    <string name="telegram_sending">Forwarding to Telegram</string>
+    <string name="telegram_cannot_open">No app can open this link</string>
+    <string name="telegram_not_a_key">That is not a bot key. It looks like 123456789:ABC…</string>
+    <string name="telegram_not_started">Your bot has not heard from you yet. Open it with the button above and press Start.</string>
+    <string name="telegram_error_offline">Telegram could not be reached. Check your internet connection.</string>
+    <string name="telegram_error_not_secure">This network interferes with the secure connection to Telegram, so nothing was sent. Try another network.</string>
+    <string name="telegram_error_busy">Telegram is busy. Try again in a minute.</string>
+    <string name="telegram_error_key">Telegram does not accept this bot key.</string>
+    <string name="telegram_error_chat">The bot may not write to your chat. Did you block it?</string>
+    <string name="telegram_error_in_use">Another program is using this bot. Create a new one just for Clear SMS.</string>
+    <string name="telegram_error_unexpected">Telegram gave an unexpected answer.</string>
     <string name="auto_forward_row_to">To: %1$s</string>
     <string name="auto_forward_row_senders">Sender: %1$s</string>
     <string name="auto_forward_row_texts">Contains: %1$s</string>
@@ -618,7 +658,7 @@
     <string name="settings_permissions">Permissions</string>
     <string name="settings_permissions_summary">Why each permission is needed</string>
     <string name="settings_privacy_policy">Privacy policy</string>
-    <string name="settings_privacy_policy_summary">Everything stays on your device</string>
+    <string name="settings_privacy_policy_summary">Everything stays on your device unless you forward it</string>
     <string name="settings_licenses">Open source licenses</string>
     <string name="settings_licenses_summary">Libraries this app is built with</string>
     <string name="settings_default_finance_filter">Default Finance filter</string>
@@ -672,10 +712,10 @@
 
     <!-- Privacy policy content -->
     <string name="privacy_ondevice_title">All processing happens on your device</string>
-    <string name="privacy_ondevice_body">Categorization, OTP extraction and transaction parsing run entirely on this phone. Clear SMS has no servers and makes no network calls at runtime. Your messages are never uploaded, shared or analyzed anywhere else.</string>
+    <string name="privacy_ondevice_body">Categorization, OTP extraction and transaction parsing run entirely on this phone. Clear SMS has no servers and uses the internet only if you connect Telegram for auto-forward. Otherwise your messages are never uploaded, shared or analyzed anywhere else.</string>
     <string name="privacy_no_network_title">No analytics, no tracking, no ads</string>
     <string name="privacy_no_network_body">The app contains no analytics SDKs, crash reporters that transmit data, advertising frameworks or proprietary services.</string>
-    <string name="privacy_auto_forward_body">If you set up a forward, copies of the messages you chose are sent by SMS to the numbers you entered. Nothing is forwarded until you create one, and a restored backup never switches one on.</string>
+    <string name="privacy_auto_forward_body">If you set up a forward, copies of the messages you chose are sent by SMS to the numbers you entered, over the internet to your own Telegram bot, or both. Telegram stores those copies and could read them. The bot key stays on this phone and is never put in a backup. Nothing is forwarded until you create one, and a restored backup never switches one on.</string>
     <string name="privacy_backups_title">Backups are yours</string>
     <string name="privacy_backups_body">Backups are plain local files saved where you choose. They are never sent anywhere automatically.</string>
     <string name="privacy_rules_title">Transparent rules</string>
@@ -692,6 +732,7 @@
     <string name="perm_phone_body">Required by Android for default SMS app duties.</string>
     <string name="perm_notifications_body">Show new message and OTP notifications.</string>
     <string name="perm_boot_body">Reschedule background jobs (like OTP auto-delete) after a restart.</string>
+    <string name="perm_internet_body">Send forwarded copies to your own Telegram bot, only if you connect one in Settings → Auto-forward. Nothing else in the app uses the internet.</string>
     <string name="perm_call_body">Place a call from the Call button only when Direct call is turned on in Settings → Messages. Asked for when you turn it on; never used while it is off - calls then open the dialer instead.</string>
 
     <!-- Finance pills & monthly chart -->

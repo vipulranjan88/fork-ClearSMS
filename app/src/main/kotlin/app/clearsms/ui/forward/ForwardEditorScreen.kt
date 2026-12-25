@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -58,9 +60,11 @@ internal fun simName(
 @Composable
 fun ForwardEditorScreen(
     onBack: () -> Unit,
+    onTelegramSetup: () -> Unit,
     viewModel: ForwardEditorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val telegram by viewModel.telegramAccount.collectAsStateWithLifecycle()
     val recipientSuggestions by viewModel.recipientSuggestions.collectAsStateWithLifecycle()
     val senderSuggestions by viewModel.senderSuggestions.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -113,19 +117,51 @@ fun ForwardEditorScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            EntryList(
-                title = stringResource(R.string.auto_forward_recipients),
-                hint = stringResource(R.string.auto_forward_recipients_hint),
-                input = state.recipientInput,
-                onInputChange = viewModel::onRecipientInputChange,
-                onAdd = viewModel::addRecipient,
-                entries = state.recipients,
-                onRemove = viewModel::removeRecipient,
-                suggestions = recipientSuggestions,
-                onPick = viewModel::pickRecipient,
+            SectionTitle(stringResource(R.string.auto_forward_ways))
+            WayOption(
+                label = stringResource(R.string.auto_forward_way_sms),
+                detail = stringResource(R.string.auto_forward_way_sms_detail),
+                checked = state.viaSms,
+                onCheckedChange = viewModel::onViaSmsChange,
             )
+            val chat = telegram?.takeIf { it.connected }
+            WayOption(
+                label = stringResource(R.string.telegram_title),
+                detail =
+                    if (chat == null) {
+                        stringResource(R.string.telegram_not_connected)
+                    } else {
+                        stringResource(R.string.telegram_connected_to, chat.chatName)
+                    },
+                checked = state.viaTelegram,
+                onCheckedChange = viewModel::onViaTelegramChange,
+            )
+            if (state.viaTelegram && chat == null) {
+                TextButton(onClick = onTelegramSetup) { Text(stringResource(R.string.telegram_connect)) }
+            }
+            if (!state.viaSms && !state.viaTelegram) {
+                Text(
+                    text = stringResource(R.string.auto_forward_error_no_way),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
 
-            if (state.dualSim || state.sendingSimMissing) {
+            if (state.viaSms) {
+                EntryList(
+                    title = stringResource(R.string.auto_forward_recipients),
+                    hint = stringResource(R.string.auto_forward_recipients_hint),
+                    input = state.recipientInput,
+                    onInputChange = viewModel::onRecipientInputChange,
+                    onAdd = viewModel::addRecipient,
+                    entries = state.recipients,
+                    onRemove = viewModel::removeRecipient,
+                    suggestions = recipientSuggestions,
+                    onPick = viewModel::pickRecipient,
+                )
+            }
+
+            if (state.viaSms && (state.dualSim || state.sendingSimMissing)) {
                 SectionTitle(stringResource(R.string.auto_forward_send_from))
                 if (state.sendingSimMissing) {
                     Text(
@@ -202,7 +238,12 @@ fun ForwardEditorScreen(
                 )
             }
             Text(
-                text = stringResource(R.string.auto_forward_cost_note),
+                text =
+                    listOfNotNull(
+                        stringResource(R.string.auto_forward_cost_note).takeIf { state.viaSms },
+                        stringResource(R.string.telegram_privacy_note).takeIf { state.viaTelegram },
+                        stringResource(R.string.auto_forward_not_forwarded_note),
+                    ).joinToString("\n\n"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 16.dp),
@@ -214,6 +255,8 @@ fun ForwardEditorScreen(
 @Composable
 private fun errorText(error: ForwardEditorError): String =
     when (error) {
+        ForwardEditorError.NoWay -> stringResource(R.string.auto_forward_error_no_way)
+        ForwardEditorError.TelegramNotConnected -> stringResource(R.string.auto_forward_error_telegram)
         ForwardEditorError.NoRecipient -> stringResource(R.string.auto_forward_error_no_recipient)
         is ForwardEditorError.InvalidRecipient -> stringResource(R.string.auto_forward_error_invalid_recipient, error.entry)
         ForwardEditorError.NoSendingSim -> stringResource(R.string.auto_forward_error_no_sim)
@@ -228,6 +271,34 @@ private fun SectionTitle(text: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 20.dp, bottom = 4.dp).semantics { heading() },
     )
+}
+
+/** One way of forwarding, switched on or off by the whole row. */
+@Composable
+private fun WayOption(
+    label: String,
+    detail: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Switch),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label)
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
 }
 
 @Composable

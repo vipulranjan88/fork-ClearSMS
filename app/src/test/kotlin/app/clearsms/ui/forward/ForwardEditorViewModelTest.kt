@@ -7,6 +7,8 @@ import app.clearsms.data.forward.ForwardRule
 import app.clearsms.data.forward.ForwardRuleStore
 import app.clearsms.sms.SimInfo
 import app.clearsms.sms.SubscriptionSource
+import app.clearsms.telegram.TelegramChat
+import app.clearsms.telegram.TelegramStore
 import app.clearsms.testing.InMemoryPreferencesDataStore
 import app.clearsms.ui.composemsg.ContactSuggestions
 import com.google.common.truth.Truth.assertThat
@@ -29,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 class ForwardEditorViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val store = ForwardRuleStore(InMemoryPreferencesDataStore(), Json)
+    private val telegram = TelegramStore(InMemoryPreferencesDataStore())
     private var sims = listOf(SimInfo(1, 0, "Airtel"), SimInfo(2, 1, "Jio"))
 
     @Before
@@ -52,6 +55,7 @@ class ForwardEditorViewModelTest {
             context,
             store,
             subscriptions,
+            telegram,
             ContactSuggestions(context),
             dispatcher,
         )
@@ -170,5 +174,73 @@ class ForwardEditorViewModelTest {
         editor.onSendingSimChange(1)
         editor.save()
         assertThat(rules().single().sendingSim).isEqualTo(1)
+    }
+
+    private fun connectTelegram() =
+        runBlocking {
+            telegram.startLinking("key", "bot")
+            telegram.link("key", TelegramChat(42, "Asha"))
+        }
+
+    @Test
+    fun `SMS is the default way, and one way has to be chosen`() {
+        connectTelegram()
+        val editor = editor()
+        assertThat(editor.uiState.value.viaSms).isTrue()
+        assertThat(editor.uiState.value.viaTelegram).isFalse()
+        editor.onViaSmsChange(false)
+        editor.save()
+        assertThat(editor.uiState.value.error).isEqualTo(ForwardEditorError.NoWay)
+        assertThat(rules()).isEmpty()
+
+        editor.onViaTelegramChange(true)
+        editor.save()
+        assertThat(editor.uiState.value.saved).isTrue()
+    }
+
+    @Test
+    fun `Telegram alone needs no number or SIM, and drops what SMS had`() {
+        connectTelegram()
+        val editor = editor()
+        editor.onRecipientInputChange("not a number")
+        editor.onViaSmsChange(false)
+        editor.onViaTelegramChange(true)
+        editor.save()
+
+        with(rules().single()) {
+            assertThat(viaSms).isFalse()
+            assertThat(viaTelegram).isTrue()
+            assertThat(recipients).isEmpty()
+            assertThat(sendingSim).isNull()
+        }
+    }
+
+    @Test
+    fun `both ways are saved, and SMS still needs a number`() {
+        connectTelegram()
+        val editor = editor()
+        editor.onViaTelegramChange(true)
+        editor.save()
+        assertThat(editor.uiState.value.error).isEqualTo(ForwardEditorError.NoRecipient)
+        editor.onRecipientInputChange("+15550001111")
+        editor.save()
+
+        assertThat(rules().single().viaSms).isTrue()
+        assertThat(editor(rules().single().id).uiState.value.viaTelegram).isTrue()
+    }
+
+    @Test
+    fun `Telegram cannot be saved until it is connected`() {
+        runBlocking { telegram.startLinking("key", "bot") }
+        val editor = editor()
+        editor.onRecipientInputChange("+15550001111")
+        editor.onViaTelegramChange(true)
+        editor.save()
+        assertThat(editor.uiState.value.error).isEqualTo(ForwardEditorError.TelegramNotConnected)
+        assertThat(rules()).isEmpty()
+
+        connectTelegram()
+        editor.save()
+        assertThat(editor.uiState.value.saved).isTrue()
     }
 }
