@@ -817,6 +817,9 @@ interface MessageDao {
     @Query("SELECT systemMmsId FROM messages WHERE systemMmsId IS NOT NULL")
     suspend fun allSystemMmsIds(): List<Long>
 
+    @Query("SELECT COUNT(*) FROM messages WHERE systemMmsId = :systemMmsId")
+    suspend fun countBySystemMmsId(systemMmsId: Long): Int
+
     /**
      * Newest message timestamp the app has ever stored - the catch-up
      * import's notification watermark: imported rows newer than this are
@@ -967,6 +970,32 @@ interface MessageDao {
 
     @Query("SELECT * FROM messages WHERE systemSmsId IN (:systemSmsIds)")
     suspend fun bySystemSmsIds(systemSmsIds: List<Long>): List<MessageEntity>
+
+    /** Live messages only this app can give back: imported MMS, and any with stored attachments. */
+    @Query(
+        "SELECT * FROM messages WHERE deletedAt IS NULL " +
+            "AND (systemMmsId IS NOT NULL OR id IN (SELECT messageId FROM attachments)) ORDER BY id ASC",
+    )
+    suspend fun mmsWithDeviceData(): List<MessageEntity>
+
+    /** The largest row id in use, live or binned; says nothing about which message is newest. */
+    @Query("SELECT id FROM messages ORDER BY id DESC LIMIT 1")
+    suspend fun highestRowId(): Long?
+
+    @Query("SELECT DISTINCT sender FROM messages WHERE threadId = :threadId")
+    suspend fun sendersInThread(threadId: Long): List<String>
+
+    /**
+     * Live rows at any of [timestamps] that no provider row is known for,
+     * SMS or MMS - what a restored backup leaves behind when the provider
+     * could not be read at restore time. The history import checks these
+     * before it inserts, so a restored message is not stored a second time.
+     */
+    @Query(
+        "SELECT * FROM messages WHERE timestamp IN (:timestamps) " +
+            "AND systemSmsId IS NULL AND systemMmsId IS NULL AND deletedAt IS NULL ORDER BY id ASC",
+    )
+    suspend fun unlinkedAt(timestamps: List<Long>): List<MessageEntity>
 
     /** Releases one row's claim on a reused provider id (see above). */
     @Query("UPDATE messages SET systemSmsId = NULL WHERE id = :id")

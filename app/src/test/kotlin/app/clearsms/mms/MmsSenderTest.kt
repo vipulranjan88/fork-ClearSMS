@@ -218,6 +218,20 @@ class MmsSenderTest {
         }
 
     @Test
+    fun `resend never sends a picture message without its picture`() =
+        runBlocking {
+            // What a backup restored on another phone leaves: the message, not the file.
+            val id = sender.send("+15551234567", "look", listOf(staged()), subscriptionId = 3)
+            attachmentDao.deleteForMessages(listOf(id))
+            messageDao.setDeliveryStatus(id, DeliveryStatus.FAILED)
+
+            sender.resend(id)
+
+            assertThat(gateway.sends).hasSize(1)
+            assertThat(messageDao.getById(id)!!.deliveryStatus).isEqualTo(DeliveryStatus.FAILED)
+        }
+
+    @Test
     fun `a synthetic large image yields a PDU under the carrier limit - the platform will read it`() =
         runBlocking {
             val photo = staged("photo.jpg", "image/jpeg", bigNoisyImage().readBytes())

@@ -276,6 +276,7 @@ class DiagnosticLogConventionTest {
                 "work/CatchUpSyncScheduler.kt",
                 "work/SimBackfillWorker.kt",
                 "sms/ProviderSentTimeSource.kt",
+                "sms/ProviderSmsSource.kt",
                 "data/db/BackfillMessageDirections.kt",
                 "data/rules/BundledRuleLoader.kt",
                 "work/RecategorizeWorker.kt",

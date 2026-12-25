@@ -3,7 +3,9 @@ package app.clearsms.data.backup
 import app.clearsms.data.db.AccountEntity
 import app.clearsms.data.db.CashEntryEntity
 import app.clearsms.data.db.CashEntryKind
+import app.clearsms.data.db.DeliveryStatus
 import app.clearsms.data.db.MessageEntity
+import app.clearsms.data.db.MmsStatus
 import app.clearsms.data.db.ReminderEntity
 import app.clearsms.data.db.RuleEntity
 import app.clearsms.data.db.ThreadPinEntity
@@ -17,6 +19,9 @@ import app.clearsms.domain.model.MerchantCategory
 import app.clearsms.domain.model.ReminderType
 import app.clearsms.domain.model.SubCategory
 import app.clearsms.domain.model.TransactionType
+import app.clearsms.domain.model.sentTimestampOrNull
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /** Root document of a local backup file. */
@@ -48,6 +53,16 @@ data class BackupDocument(
     }
 }
 
+/**
+ * One message. Everything after [isBlockedSender] was added later and is
+ * optional, so older files still restore; values that are null (most of them,
+ * on most messages) are left out of the file.
+ *
+ * The provider row ids and the provider thread id are deliberately absent:
+ * they are only meaningful on the device that wrote the file. A restore looks
+ * them up again - see [BackupManager.importFrom].
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class MessageBackup(
     val id: Long,
@@ -63,6 +78,21 @@ data class MessageBackup(
     val extractedOtp: String? = null,
     val extractedDataJson: String? = null,
     val isBlockedSender: Boolean = false,
+    /** Absent in files written before it was saved: those read as received. */
+    val isOutgoing: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val deliveryStatus: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val partCount: Int = 1,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val deliveredParts: Int = 0,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val deliveredAt: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sendFailureReason: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val scheduledAt: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val subscriptionId: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val dateSent: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val mmsStatus: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val mmsTransactionId: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val mmsContentLocation: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val mmsRecipients: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val attachmentKinds: String? = null,
 )
 
 @Serializable
@@ -76,6 +106,7 @@ data class AccountBackup(
     val lastUpdated: Long,
     /** ISO 4217 code; absent in files written before the currency column existed = rupees. */
     val currency: String = CurrencyCatalog.INR_CODE,
+    val availableLimit: Double? = null,
 )
 
 @Serializable
@@ -96,6 +127,8 @@ data class TransactionBackup(
     val currency: String = CurrencyCatalog.INR_CODE,
     /** Card-payment evidence; absent in files written before the column existed = false. */
     val cardPayment: Boolean = false,
+    /** Owning row in the file's own accounts. */
+    val accountId: Long? = null,
 )
 
 @Serializable
@@ -108,6 +141,7 @@ data class RuleBackup(
     val isUserDefined: Boolean,
     val source: String,
     val createdAt: Long,
+    val enabled: Boolean = true,
 )
 
 @Serializable
@@ -123,6 +157,7 @@ data class ReminderBackup(
     val createdAt: Long,
     /** Dismissal marker; restoring a backup must not resurrect dismissed alerts. */
     val dismissedAt: Long? = null,
+    val label: String? = null,
 )
 
 @Serializable
@@ -194,10 +229,63 @@ internal fun MessageEntity.toBackup() =
         extractedOtp,
         extractedDataJson,
         isBlockedSender,
+        isOutgoing = isOutgoing,
+        deliveryStatus = deliveryStatus?.name,
+        partCount = partCount,
+        deliveredParts = deliveredParts,
+        deliveredAt = deliveredAt,
+        sendFailureReason = sendFailureReason,
+        scheduledAt = scheduledAt,
+        subscriptionId = subscriptionId,
+        dateSent = dateSent,
+        mmsStatus = mmsStatus?.name,
+        mmsTransactionId = mmsTransactionId,
+        mmsContentLocation = mmsContentLocation,
+        mmsRecipients = mmsRecipients,
+        attachmentKinds = attachmentKinds,
     )
 
-internal fun MessageBackup.toEntity(issues: RestoreIssues) =
-    MessageEntity(
+/**
+ * What a saved send state means after a restore at [nowMs]. Nothing that was
+ * under way when the file was written is under way now:
+ *
+ * - a schedule whose time has passed becomes FAILED, which the user can retry
+ *   with a tap. It must not go out by itself: the file may be weeks old, and
+ *   the message may have been sent after it was written;
+ * - an SMS still SENDING gets no report any more, and no reported failure
+ *   means the network took it - the same reading a quiet result window gets
+ *   in [app.clearsms.ui.conversation.OutgoingSendPolicy]. For an MMS silence
+ *   proves nothing, so that one becomes FAILED.
+ */
+private fun MessageBackup.restoredDeliveryStatus(
+    issues: RestoreIssues,
+    nowMs: Long,
+): DeliveryStatus? {
+    if (!isOutgoing) return null
+    return when (val saved = issues.enumOrNull<DeliveryStatus>(deliveryStatus)) {
+        DeliveryStatus.SCHEDULED -> {
+            if (scheduledAt != null && scheduledAt > nowMs) DeliveryStatus.SCHEDULED else DeliveryStatus.FAILED
+        }
+
+        DeliveryStatus.SENDING -> {
+            if (attachmentKinds == null && mmsStatus == null) DeliveryStatus.SENT else DeliveryStatus.FAILED
+        }
+
+        else -> {
+            saved
+        }
+    }
+}
+
+internal fun MessageBackup.toEntity(
+    issues: RestoreIssues,
+    nowMs: Long = System.currentTimeMillis(),
+): MessageEntity {
+    val status = restoredDeliveryStatus(issues, nowMs)
+    // A download that was running when the file was written is not running now;
+    // FAILED is the state that offers a retry.
+    val mms = issues.enumOrNull<MmsStatus>(mmsStatus)
+    return MessageEntity(
         id = id,
         threadId = threadId,
         sender = sender,
@@ -211,10 +299,25 @@ internal fun MessageBackup.toEntity(issues: RestoreIssues) =
         extractedOtp = extractedOtp,
         extractedDataJson = extractedDataJson,
         isBlockedSender = isBlockedSender,
+        isOutgoing = isOutgoing,
+        deliveryStatus = status,
+        partCount = partCount.coerceAtLeast(1),
+        deliveredParts = deliveredParts.coerceAtLeast(0),
+        deliveredAt = deliveredAt.takeIf { status == DeliveryStatus.DELIVERED },
+        sendFailureReason = sendFailureReason.takeIf { status == DeliveryStatus.FAILED },
+        scheduledAt = scheduledAt.takeIf { status == DeliveryStatus.SCHEDULED },
+        subscriptionId = subscriptionId,
+        dateSent = sentTimestampOrNull(dateSent),
+        mmsStatus = if (mms == MmsStatus.PENDING) MmsStatus.FAILED else mms,
+        mmsTransactionId = mmsTransactionId,
+        mmsContentLocation = mmsContentLocation,
+        mmsRecipients = mmsRecipients,
+        attachmentKinds = attachmentKinds,
     )
+}
 
 internal fun AccountEntity.toBackup() =
-    AccountBackup(id, accountNumber, bankName, type.name, lastKnownBalance, creditLimit, lastUpdated, currency)
+    AccountBackup(id, accountNumber, bankName, type.name, lastKnownBalance, creditLimit, lastUpdated, currency, availableLimit)
 
 internal fun AccountBackup.toEntity(issues: RestoreIssues) =
     AccountEntity(
@@ -226,6 +329,7 @@ internal fun AccountBackup.toEntity(issues: RestoreIssues) =
         creditLimit = creditLimit,
         lastUpdated = lastUpdated,
         currency = currency,
+        availableLimit = availableLimit,
     )
 
 internal fun TransactionEntity.toBackup() =
@@ -244,6 +348,7 @@ internal fun TransactionEntity.toBackup() =
         note,
         currency,
         cardPayment,
+        accountId,
     )
 
 /**
@@ -273,10 +378,11 @@ internal fun TransactionBackup.toEntityOrNull(issues: RestoreIssues): Transactio
         note = note,
         currency = currency,
         cardPayment = cardPayment,
+        accountId = accountId,
     )
 }
 
-internal fun RuleEntity.toBackup() = RuleBackup(id, name, priority, matchJson, actionJson, isUserDefined, source, createdAt)
+internal fun RuleEntity.toBackup() = RuleBackup(id, name, priority, matchJson, actionJson, isUserDefined, source, createdAt, enabled)
 
 /**
  * Maps a restored rule as a USER rule, regardless of what the file claims.
@@ -296,10 +402,11 @@ internal fun RuleBackup.toUserEntity() =
         isUserDefined = true,
         source = RuleSources.USER,
         createdAt = createdAt,
+        enabled = enabled,
     )
 
 internal fun ReminderEntity.toBackup() =
-    ReminderBackup(id, type.name, dueDate, totalDue, minDue, accountLast4, bankName, rawSmsId, createdAt, dismissedAt)
+    ReminderBackup(id, type.name, dueDate, totalDue, minDue, accountLast4, bankName, rawSmsId, createdAt, dismissedAt, label)
 
 internal fun ThreadPinEntity.toBackup() = PinBackup(normalizedSender, pinnedAt)
 
@@ -347,4 +454,5 @@ internal fun ReminderBackup.toEntity(issues: RestoreIssues) =
         rawSmsId = rawSmsId,
         createdAt = createdAt,
         dismissedAt = dismissedAt,
+        label = label,
     )

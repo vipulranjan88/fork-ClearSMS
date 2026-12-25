@@ -50,13 +50,17 @@ import app.clearsms.receiver.DefaultSendReportSideEffects
 import app.clearsms.receiver.SendReportSideEffects
 import app.clearsms.sms.ProviderSentTimeSource
 import app.clearsms.sms.ProviderSimSource
+import app.clearsms.sms.ProviderSmsSource
 import app.clearsms.sms.SenderRegion
+import app.clearsms.sms.SubscriptionSource
 import app.clearsms.sms.SystemProviderSentTimeSource
 import app.clearsms.sms.SystemProviderSimSource
+import app.clearsms.sms.SystemProviderSmsSource
 import app.clearsms.sms.SystemProviderThreadSource
 import app.clearsms.sms.SystemSentSmsSource
 import app.clearsms.sms.TelephonyWriter
 import app.clearsms.work.BackupDocumentStore
+import app.clearsms.work.RestoreAlarms
 import app.clearsms.work.SafBackupDocumentStore
 import dagger.Binds
 import dagger.BindsOptionalOf
@@ -131,6 +135,10 @@ internal interface DataBindings {
     /** `content://sms` inbox rows for the one-time sent-time backfill. */
     @Binds
     fun providerSentTimeSource(impl: SystemProviderSentTimeSource): ProviderSentTimeSource
+
+    /** The whole of `content://sms`, for re-linking the messages of a restored backup. */
+    @Binds
+    fun providerSmsSource(impl: SystemProviderSmsSource): ProviderSmsSource
 }
 
 /** Hilt wiring for the data and domain layers. */
@@ -374,7 +382,20 @@ object DataModule {
         database: ClearSmsDatabase,
         json: Json,
         rulesRevision: RulesRevision,
-    ): BackupManager = BackupManager(database, json, rulesRevision)
+        providerSms: ProviderSmsSource,
+        subscriptions: SubscriptionSource,
+        attachmentStore: AttachmentStore,
+        restoreAlarms: RestoreAlarms,
+    ): BackupManager =
+        BackupManager(
+            database,
+            json,
+            rulesRevision,
+            providerSms,
+            activeSubscriptionIds = { subscriptions.activeSims().mapTo(HashSet()) { it.subscriptionId } },
+            deleteAttachmentFiles = attachmentStore::deleteFor,
+            alarms = restoreAlarms,
+        )
 
     @Provides
     @Singleton
