@@ -193,6 +193,10 @@
     <string name="search_min_length_hint">खोजने के लिए कम से कम %1$d अक्षर लिखें</string>
     <string name="search_sender_match">भेजने वाले से मेल · %1$s</string>
     <string name="archived_title">संग्रहित</string>
+    <string name="settings_group_general">सामान्य</string>
+    <string name="settings_group_sms">SMS</string>
+    <string name="settings_group_tabs">टैब</string>
+    <string name="settings_group_app">ऐप</string>
     <string name="settings_section_messages">संदेश</string>
     <string name="settings_archived">संग्रहित संदेश</string>
     <string name="settings_archived_summary_on">संग्रहित बातचीत देखने के लिए इनबॉक्स में सबसे ऊपर नीचे की ओर खींचें। खोलने के लिए टैप करें।</string>

@@ -233,6 +233,10 @@
     <string name="search_min_length_hint">Type at least %1$d characters to search</string>
     <string name="search_sender_match">Sender match · %1$s</string>
     <string name="archived_title">Archived</string>
+    <string name="settings_group_general">General</string>
+    <string name="settings_group_sms">SMS</string>
+    <string name="settings_group_tabs">Tabs</string>
+    <string name="settings_group_app">App</string>
     <string name="settings_section_messages">Messages</string>
     <string name="settings_archived">Archived messages</string>
     <string name="settings_archived_summary_on">Pull down at the top of the inbox to show archived conversations. Tap to open.</string>
@@ -554,6 +558,8 @@
     <string name="settings_manage_rules">Manage rules</string>
     <string name="settings_manage_rules_summary">View, create, import, export and share rules</string>
     <string name="auto_forward_title">Auto-forward</string>
+    <!-- Under Auto-forward on the main settings page: how many are switched on. -->
+    <string name="auto_forward_active">%1$d on</string>
     <string name="auto_forward_summary">Send copies of chosen incoming SMS to other numbers</string>
     <string name="auto_forward_new">New forward</string>
     <string name="auto_forward_edit">Edit forward</string>

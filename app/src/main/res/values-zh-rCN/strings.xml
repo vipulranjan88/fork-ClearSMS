@@ -202,6 +202,10 @@
     <string name="search_min_length_hint">至少输入 %1$d 个字符才能搜索</string>
     <string name="search_sender_match">发送方匹配 · %1$s</string>
     <string name="archived_title">已归档</string>
+    <string name="settings_group_general">常规</string>
+    <string name="settings_group_sms">短信</string>
+    <string name="settings_group_tabs">标签页</string>
+    <string name="settings_group_app">应用</string>
     <string name="settings_section_messages">消息</string>
     <string name="settings_archived">已归档消息</string>
     <string name="settings_archived_summary_on">在收件箱顶部下拉，即可显示已归档的会话。点按打开。</string>

@@ -35,7 +35,10 @@ class SettingsNestedSearchTest {
     private fun sectionTitle(section: SettingsSection) = context.getString(section.titleRes)
 
     /** The root screen's search: title, plus section name and summary as the haystack. */
-    private fun search(query: String) = filterSettingsRows(SettingsItem.entries, query, ::title) { sectionTitle(it.section) }
+    private fun search(query: String) =
+        filterSettingsRows(SettingsItem.entries, query, ::title) { item ->
+            item.searchSectionTitles.joinToString(" ") { context.getString(it) }
+        }
 
     /** The `{section}` / `{highlight}` a NavHost parses out of a concrete sub-screen route. */
     private fun parseSectionRoute(route: String): Pair<String, String> {
@@ -102,21 +105,29 @@ class SettingsNestedSearchTest {
     }
 
     @Test
-    fun `Star on GitHub is found inside the Support sub-screen and routes there with the row flashed`() {
-        // The new row lives on the Support (ex-Donate) sub-screen, so it is a
-        // NESTED hit: search must find it by title and by its section name,
-        // attribute it to Support, and land on that sub-screen flashing it.
+    fun `Star on GitHub is found inside About and routes there with the row flashed`() {
+        // A NESTED hit: search must find it by title and by the name of the
+        // Support section it moved from, and land on About flashing it.
         val hits = search("star on github")
         assertThat(hits).containsExactly(SettingsItem.STAR_ON_GITHUB)
-        assertThat(hits.single().section).isEqualTo(SettingsSection.DONATE)
-        assertThat(sectionTitle(hits.single().section)).isEqualTo("Support")
+        assertThat(hits.single().section).isEqualTo(SettingsSection.ABOUT)
+        assertThat(sectionTitle(hits.single().section)).isEqualTo("About")
         assertThat(hits.single().nested).isTrue()
         assertThat(search("support")).containsAtLeast(SettingsItem.UPI, SettingsItem.STAR_ON_GITHUB)
 
         val target = Routes.settingsPath(SettingsItem.STAR_ON_GITHUB).last()
         val (section, highlight) = parseSectionRoute(target)
-        assertThat(section).isEqualTo("DONATE")
+        assertThat(section).isEqualTo("ABOUT")
         assertThat(highlight).isEqualTo("STAR_ON_GITHUB")
+    }
+
+    @Test
+    fun `rows that moved off the top level are found by their old section's name`() {
+        assertThat(search("startup")).containsExactly(SettingsItem.DEFAULT_SCREEN)
+        assertThat(search("signature")).containsExactly(SettingsItem.SIGNATURE)
+        assertThat(search("support")).containsExactly(SettingsItem.UPI, SettingsItem.PAYPAL, SettingsItem.STAR_ON_GITHUB)
+        assertThat(Routes.settingsPath(SettingsItem.DEFAULT_SCREEN).last()).contains("APPEARANCE")
+        assertThat(Routes.settingsPath(SettingsItem.SIGNATURE).last()).contains("MESSAGES")
     }
 
     @Test
@@ -165,7 +176,7 @@ class SettingsNestedSearchTest {
         for (item in SettingsItem.entries.filterNot { it.nested }) {
             assertThat(Routes.settingsPath(item)).containsExactly(Routes.settings(item.name))
         }
-        assertThat(Routes.settingsPath(SettingsItem.SIGNATURE)).containsExactly("settings?highlight=SIGNATURE")
+        assertThat(Routes.settingsPath(SettingsItem.MANAGE_RULES)).containsExactly("settings?highlight=MANAGE_RULES")
     }
 
     @Test

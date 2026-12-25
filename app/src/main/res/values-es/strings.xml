@@ -195,6 +195,10 @@
     <string name="search_min_length_hint">Escriba al menos %1$d caracteres para buscar</string>
     <string name="search_sender_match">Coincide el remitente · %1$s</string>
     <string name="archived_title">Archivados</string>
+    <string name="settings_group_general">General</string>
+    <string name="settings_group_sms">SMS</string>
+    <string name="settings_group_tabs">Pestañas</string>
+    <string name="settings_group_app">Aplicación</string>
     <string name="settings_section_messages">Mensajes</string>
     <string name="settings_archived">Mensajes archivados</string>
     <string name="settings_archived_summary_on">Deslice hacia abajo en la parte superior de la bandeja de entrada para ver las conversaciones archivadas. Toque para abrir.</string>

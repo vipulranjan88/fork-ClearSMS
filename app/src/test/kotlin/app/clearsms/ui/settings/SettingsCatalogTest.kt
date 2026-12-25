@@ -44,48 +44,50 @@ class SettingsCatalogTest {
             }
         assertThat(topLevel)
             .containsExactly(
-                "Messages",
                 "Appearance",
                 "Notifications",
-                // GitHub #192: every lock in one place, right after the
-                // notification settings it partly changes.
                 "Privacy",
+                "Messages",
                 "OTP",
+                "Auto-forward",
+                "Manage rules",
                 "Inbox",
                 "Finance",
                 "Alerts",
-                "Default screen",
                 "Backup & restore",
-                "Manage rules",
-                "Auto-forward",
-                "SMS signature",
-                // Renamed from "Donate": it now also holds a free way to help.
-                "Support",
                 "About",
             ).inOrder()
     }
 
     @Test
-    fun `Default screen, Manage rules, Auto-forward and Signature are direct actions, every other entry opens a sub-screen`() {
+    fun `the top-level entries sit under four headings, each shown once`() {
+        val headings = settingsTopLevelEntries().map { context.getString(it.section.group.titleRes) }
+        assertThat(headings.groupingBy { it }.eachCount())
+            .containsExactly("General", 3, "SMS", 4, "Tabs", 3, "App", 2)
+        assertThat(headings.zipWithNext().count { (a, b) -> a != b }).isEqualTo(3)
+        assertThat(headings.distinct()).containsExactly("General", "SMS", "Tabs", "App").inOrder()
+    }
+
+    @Test
+    fun `Auto-forward and Manage rules are direct actions, every other entry opens a sub-screen`() {
         val direct = settingsTopLevelEntries().filterIsInstance<SettingsTopLevelEntry.Direct>()
         assertThat(direct.map { it.item })
-            .containsExactly(SettingsItem.DEFAULT_SCREEN, SettingsItem.MANAGE_RULES, SettingsItem.AUTO_FORWARD, SettingsItem.SIGNATURE)
+            .containsExactly(SettingsItem.AUTO_FORWARD, SettingsItem.MANAGE_RULES)
             .inOrder()
         assertThat(direct.map { it.section })
-            .containsExactly(SettingsSection.STARTUP, SettingsSection.RULES, SettingsSection.AUTO_FORWARD, SettingsSection.SIGNATURE)
+            .containsExactly(SettingsSection.AUTO_FORWARD, SettingsSection.RULES)
             .inOrder()
         assertThat(SettingsSection.entries.filter { it.subScreen })
             .containsExactly(
-                SettingsSection.MESSAGES,
                 SettingsSection.APPEARANCE,
                 SettingsSection.NOTIFICATIONS,
                 SettingsSection.PRIVACY,
+                SettingsSection.MESSAGES,
                 SettingsSection.OTP,
                 SettingsSection.INBOX,
                 SettingsSection.FINANCE,
                 SettingsSection.ALERTS,
                 SettingsSection.BACKUP,
-                SettingsSection.DONATE,
                 SettingsSection.ABOUT,
             ).inOrder()
         // A direct row is not "nested": a link to it lands on the root screen.
@@ -153,6 +155,8 @@ class SettingsCatalogTest {
                 // Launcher shortcuts (GitHub #81), right after the two lists
                 // that decide what the launcher may ever be shown.
                 "Conversations in app shortcuts and sharing",
+                // Moved in from the top level: it is part of every message sent.
+                "SMS signature",
                 "Strip accents when sending",
                 // Messages section (GitHub #94): the user's own MMS-sending
                 // switch, for a carrier that has dropped MMS entirely.
@@ -182,6 +186,8 @@ class SettingsCatalogTest {
                 // are written - display choices, so they live with Theme.
                 "Message text size",
                 "Time format",
+                // Moved in from the top level.
+                "Default screen",
             ).inOrder()
         assertThat(bySection["Notifications"])
             .containsExactly(
@@ -231,7 +237,6 @@ class SettingsCatalogTest {
                 "Currency",
             ).inOrder()
         assertThat(bySection["Alerts"]).containsExactly("Show Alerts tab", "Pill order", "Visible pills").inOrder()
-        assertThat(bySection["Startup"]).containsExactly("Default screen")
         assertThat(bySection["Backup & restore"])
             .containsExactly(
                 "Back up messages",
@@ -245,11 +250,6 @@ class SettingsCatalogTest {
             ).inOrder()
         assertThat(bySection["Rules"]).containsExactly("Manage rules")
         assertThat(bySection["Auto-forward"]).containsExactly("Auto-forward")
-        assertThat(bySection["Signature"]).containsExactly("SMS signature")
-        // The CATALOG keeps all three rows (PayPal is hidden at render time by
-        // PAYPAL_DONATION_ENABLED, see the Support tests below); the free
-        // GitHub star trails the two payment rows.
-        assertThat(bySection["Support"]).containsExactly("UPI", "Paypal", "Star on GitHub").inOrder()
         // Permissions, Privacy policy and Licenses moved INSIDE About, after
         // the two rows that were already there; the diagnostic-log report
         // sits between them, next to Source code (the other row about the
@@ -259,6 +259,11 @@ class SettingsCatalogTest {
                 "Version",
                 "Source code",
                 "Share diagnostic logs",
+                // The former Support section. The CATALOG keeps all three rows
+                // (PayPal is hidden at render time, see the tests below).
+                "UPI",
+                "Paypal",
+                "Star on GitHub",
                 "Permissions",
                 "Privacy policy",
                 "Open source licenses",
@@ -522,18 +527,14 @@ class SettingsCatalogTest {
         assertThat(search("star github")).containsExactly(SettingsItem.STAR_ON_GITHUB)
     }
 
-    // ---- Support section (renamed from Donate) ---------------------------
+    // ---- Support rows (once a section of their own, now in About) ---------
 
     private fun supportRows(paypalEnabled: Boolean = PAYPAL_DONATION_ENABLED) =
-        visibleSettingsItems(everythingOn, paypalEnabled).filter { it.section == SettingsSection.DONATE }
+        visibleSettingsItems(everythingOn, paypalEnabled).filter { it.formerSectionRes == R.string.settings_section_support }
 
     @Test
-    fun `the section is labelled Support, keeps the DONATE route identity, and nothing still says Donate`() {
-        assertThat(sectionTitle(SettingsSection.DONATE)).isEqualTo("Support")
-        // The enum name is the sub-screen route segment and the highlight
-        // target; existing deep links must keep working after the rename.
-        assertThat(SettingsSection.DONATE.name).isEqualTo("DONATE")
-        assertThat(SettingsSection.DONATE.subScreen).isTrue()
+    fun `the Support rows live in About, and nothing says Donate`() {
+        assertThat(supportRows(paypalEnabled = true).map { it.section }.distinct()).containsExactly(SettingsSection.ABOUT)
         // No user-visible string anywhere still carries the old label.
         val strings = File(listOf("src/main/res/values", "app/src/main/res/values").first { File(it).isDirectory })
         val values = strings.listFiles { f -> f.extension == "xml" }!!.map { it.readText() }
@@ -550,8 +551,6 @@ class SettingsCatalogTest {
         assertThat(PAYPAL_DONATION_ENABLED).isFalse()
         assertThat(supportRows()).containsExactly(SettingsItem.UPI, SettingsItem.STAR_ON_GITHUB).inOrder()
         assertThat(supportRows(paypalEnabled = false)).doesNotContain(SettingsItem.PAYPAL)
-        // The section itself still has two rows, so its sub-screen is never empty.
-        assertThat(supportRows()).hasSize(2)
     }
 
     @Test
@@ -566,12 +565,11 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `the PayPal flag touches nothing outside the Support section`() {
+    fun `the PayPal flag touches no other row`() {
         val off = visibleSettingsItems(everythingOn, paypalEnabled = false)
         val on = visibleSettingsItems(everythingOn, paypalEnabled = true)
         assertThat(on - off).containsExactly(SettingsItem.PAYPAL)
-        assertThat(off.filter { it.section != SettingsSection.DONATE })
-            .isEqualTo(on.filter { it.section != SettingsSection.DONATE })
+        assertThat(off).isEqualTo(on - SettingsItem.PAYPAL)
     }
 
     @Test
@@ -588,7 +586,7 @@ class SettingsCatalogTest {
 
     @Test
     fun `Star on GitHub opens the repository through the SAME url_source_code string as Source code`() {
-        assertThat(SettingsItem.STAR_ON_GITHUB.section).isEqualTo(SettingsSection.DONATE)
+        assertThat(SettingsItem.STAR_ON_GITHUB.section).isEqualTo(SettingsSection.ABOUT)
         assertThat(SettingsItem.STAR_ON_GITHUB.nested).isTrue()
         assertThat(title(SettingsItem.STAR_ON_GITHUB)).isEqualTo("Star on GitHub")
         // The summary says why starring helps rather than just repeating the title.
@@ -711,7 +709,7 @@ class SettingsCatalogTest {
         // The icon is catalog data on the section (a non-null constructor
         // argument, so a new section cannot compile without one), and the
         // top-level entry exposes its section's icon - both the sub-screen
-        // openers and the three direct rows.
+        // openers and the direct rows.
         val byTitle =
             settingsTopLevelEntries().associate { entry ->
                 val label =
@@ -743,8 +741,6 @@ class SettingsCatalogTest {
                 // Alerts are bill due dates: a calendar, not a second bell.
                 "Alerts",
                 "Outlined.Event",
-                "Default screen",
-                "Outlined.Home",
                 // Local SAF backups, so the restore arrow rather than a cloud.
                 "Backup & restore",
                 "Outlined.SettingsBackupRestore",
@@ -752,14 +748,10 @@ class SettingsCatalogTest {
                 "AutoMirrored.Outlined.Rule",
                 "Auto-forward",
                 "AutoMirrored.Outlined.ForwardToInbox",
-                "SMS signature",
-                "Outlined.Draw",
-                "Support",
-                "Outlined.FavoriteBorder",
                 "About",
                 "Outlined.Info",
             )
-        assertThat(byTitle).hasSize(15)
+        assertThat(byTitle).hasSize(12)
     }
 
     @Test
@@ -787,6 +779,17 @@ class SettingsCatalogTest {
         val itemEnum = catalog.substringAfter("enum class SettingsItem(").substringBefore("data class SettingsVisibility")
         assertThat(itemEnum).doesNotContain("ImageVector")
         assertThat(itemEnum).doesNotContain("Icons.")
+    }
+
+    @Test
+    fun `the top-level list shows a current state at most, never the rows an entry holds`() {
+        val screen = File(sourceRoot, "ui/settings/SettingsScreen.kt").readText()
+        val root = screen.substringAfter("fun SettingsScreen(").substringBefore("fun SettingsSectionScreen(")
+        assertThat(root).contains("subtitle = status")
+        assertThat(root).doesNotContain("joinToString")
+        val status = screen.substringAfter("private fun sectionStatus(").substringBefore("\n    }\n")
+        assertThat(Regex("SettingsSection\\.(\\w+) ->").findAll(status).map { it.groupValues[1] }.toList())
+            .containsExactly("APPEARANCE", "BACKUP", "AUTO_FORWARD")
     }
 
     @Test
