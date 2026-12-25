@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.clearsms.data.db.RuleEntity
+import app.clearsms.data.forward.ForwardRuleStore
 import app.clearsms.data.rules.RuleDocument
 import app.clearsms.data.rules.RuleImporter
 import app.clearsms.data.rules.RuleSources
@@ -247,6 +248,7 @@ class SettingsBackupManager(
     private val appVersion: String,
     private val userRules: UserRuleStore,
     private val ruleImporter: RuleImporter,
+    private val forwardRules: ForwardRuleStore = ForwardRuleStore(dataStore, json),
 ) {
     /**
      * Serializes every set, non-excluded preference and every user rule to
@@ -275,6 +277,7 @@ class SettingsBackupManager(
                 rules = rules.mapNotNull { it.toDefinition(json) },
             )
         val disabledRuleIds = rules.filter { !it.enabled }.map { it.id }.sorted()
+        val forwards = forwardRules.rules.first()
         val document =
             buildJsonObject {
                 put("type", DOCUMENT_TYPE)
@@ -284,6 +287,8 @@ class SettingsBackupManager(
                 put("settings", settings)
                 put("rules", json.encodeToJsonElement(RuleDocument.serializer(), rulesDocument))
                 put("disabledRuleIds", JsonArray(disabledRuleIds.map(::JsonPrimitive)))
+                // Absent when there are none, and ignored by apps that do not know it.
+                if (forwards.isNotEmpty()) put("autoForwards", forwardRules.toJson(forwards))
             }
         json.encodeToStream(JsonObject.serializer(), document, output)
     }
@@ -343,6 +348,10 @@ class SettingsBackupManager(
             if (write == null) skipped++ else writes += write
         }
 
+        val forwardsSection = document["autoForwards"]?.takeUnless { it is JsonNull }
+        val restoredForwards = forwardsSection?.let(forwardRules::fromJson)
+        if (forwardsSection != null && restoredForwards == null) skipped++
+
         // Validate the whole rules section before touching either store.
         val restoredRules = parseRulesSection(document["rules"])
         val rows =
@@ -374,7 +383,10 @@ class SettingsBackupManager(
         if (writes.isNotEmpty()) {
             dataStore.edit { prefs -> writes.forEach { it(prefs) } }
         }
-        return SettingsRestoreResult(applied = writes.size, skipped = skipped, rules = rows.size)
+        // Added switched off, next to the ones already here (see restore).
+        if (!restoredForwards.isNullOrEmpty()) forwardRules.restore(restoredForwards)
+        val applied = writes.size + if (restoredForwards.isNullOrEmpty()) 0 else 1
+        return SettingsRestoreResult(applied = applied, skipped = skipped, rules = rows.size)
     }
 
     /**

@@ -54,6 +54,11 @@ object Routes {
     const val PERMISSIONS_INFO = "settings/permissions"
     const val DIAGNOSTICS = "settings/diagnostics"
     const val RULES = "rules"
+    const val AUTO_FORWARD = "autoForward"
+    const val FORWARD_EDITOR = "autoForward/edit?ruleId={ruleId}"
+
+    /** The auto-forward editor; blank [ruleId] creates a new forward. */
+    fun forwardEditor(ruleId: String = "") = "autoForward/edit?ruleId=${Uri.encode(ruleId)}"
 
     const val CONVERSATION = "conversation/{threadId}?messageId={messageId}"
 

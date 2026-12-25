@@ -76,6 +76,7 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
             listOf(
                 stringResource(R.string.privacy_ondevice_title) to stringResource(R.string.privacy_ondevice_body),
                 stringResource(R.string.privacy_no_network_title) to stringResource(R.string.privacy_no_network_body),
+                stringResource(R.string.auto_forward_title) to stringResource(R.string.privacy_auto_forward_body),
                 stringResource(R.string.privacy_backups_title) to stringResource(R.string.privacy_backups_body),
                 stringResource(R.string.privacy_rules_title) to stringResource(R.string.privacy_rules_body),
             ),

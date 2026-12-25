@@ -1,0 +1,70 @@
+package app.clearsms.sms
+
+import app.clearsms.data.forward.ForwardPlanner
+import app.clearsms.data.forward.ForwardRuleStore
+import app.clearsms.diagnostics.Diag
+import app.clearsms.diagnostics.DiagField.Companion.count
+import app.clearsms.diagnostics.DiagField.Companion.flag
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Sends copies of a just-received SMS as the user's auto-forwards ask.
+ * Called for live deliveries only, after the message was stored and notified;
+ * never throws, so forwarding cannot harm receiving.
+ *
+ * Copies go through [SmsSender], so each one is an ordinary sent message in
+ * the conversation with its recipient, with status and retry.
+ */
+@Singleton
+class AutoForwarder
+    @Inject
+    constructor(
+        private val store: ForwardRuleStore,
+        private val smsSender: SmsSender,
+        private val subscriptions: SubscriptionSource,
+    ) {
+        suspend fun onReceived(
+            sender: String,
+            body: String,
+            subscriptionId: Int?,
+        ) {
+            try {
+                val copies = ForwardPlanner.copiesFor(store.rules.first(), sender, body, subscriptionId)
+                if (copies.isEmpty()) return
+                val sims = subscriptions.activeSims()
+                val text = ForwardPlanner.copyText(sender, body)
+                var sent = 0
+                for (copy in copies) {
+                    // The other SIM is not a substitute: it may cost money or
+                    // show a number the user did not mean to use. An empty
+                    // list means "unknown", not "no SIM".
+                    val simMissing = copy.sendingSim != null && sims.isNotEmpty() && sims.none { it.subscriptionId == copy.sendingSim }
+                    if (simMissing) continue
+                    try {
+                        smsSender.send(copy.recipient, text, copy.sendingSim ?: defaultSim(sims))
+                        sent++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Diag.e(TAG, "forward failed", e, flag("chosenSim", copy.sendingSim != null))
+                    }
+                }
+                Diag.i(TAG, "forwarded", count("copies", copies.size), count("sent", sent))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Diag.e(TAG, "auto forward failed", e)
+            }
+        }
+
+        /** With two SIMs and no choice, name one: the platform default may be "ask every time", which cannot be asked here. */
+        private fun defaultSim(sims: List<SimInfo>): Int? =
+            if (sims.size < 2) null else SimSelector.choose(sims, null, null, subscriptions.defaultSmsSubscriptionId())
+
+        private companion object {
+            const val TAG = "AutoForwarder"
+        }
+    }

@@ -3,6 +3,7 @@ package app.clearsms.ui.settings
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.automirrored.outlined.ForwardToInbox
 import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Draw
@@ -70,6 +71,7 @@ enum class SettingsSection(
     // SAF folder, never in a cloud.
     BACKUP(R.string.settings_section_backup, Icons.Outlined.SettingsBackupRestore),
     RULES(R.string.settings_section_rules, Icons.AutoMirrored.Outlined.Rule, subScreen = false),
+    AUTO_FORWARD(R.string.auto_forward_title, Icons.AutoMirrored.Outlined.ForwardToInbox, subScreen = false),
     SIGNATURE(R.string.settings_section_signature, Icons.Outlined.Draw, subScreen = false),
 
     // Shown as "Support": ways to help the project, paid (UPI, PayPal) and
@@ -228,6 +230,9 @@ enum class SettingsItem(
     BACKUP_FREQUENCY(SettingsSection.BACKUP, R.string.settings_backup_frequency),
     BACKUP_LOCATION(SettingsSection.BACKUP, R.string.settings_backup_location),
     MANAGE_RULES(SettingsSection.RULES, R.string.settings_manage_rules),
+
+    // Copies of chosen incoming SMS to other numbers; opens its own screen.
+    AUTO_FORWARD(SettingsSection.AUTO_FORWARD, R.string.auto_forward_title),
     SIGNATURE(SettingsSection.SIGNATURE, R.string.settings_signature),
     UPI(SettingsSection.DONATE, R.string.settings_donate_upi),
 

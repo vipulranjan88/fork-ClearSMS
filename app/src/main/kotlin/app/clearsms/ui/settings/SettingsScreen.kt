@@ -182,6 +182,7 @@ internal class SettingsRowEntry(
  */
 class SettingsNavigation(
     val onManageRules: () -> Unit,
+    val onAutoForward: () -> Unit,
     val onArchived: () -> Unit,
     val onRecycleBin: () -> Unit,
     val onPermissions: () -> Unit,
@@ -703,6 +704,7 @@ private fun SettingsRowsHost(
                 backupDirectoryLauncher.launch(null)
             },
             onManageRules = navigation.onManageRules,
+            onAutoForward = navigation.onAutoForward,
             onArchived = navigation.onArchived,
             onRecycleBin = navigation.onRecycleBin,
             onPermissions = navigation.onPermissions,
@@ -1265,6 +1267,7 @@ private fun settingsRowEntries(
     onRestoreSettings: () -> Unit,
     onPickBackupLocation: () -> Unit,
     onManageRules: () -> Unit,
+    onAutoForward: () -> Unit,
     onArchived: () -> Unit,
     onRecycleBin: () -> Unit,
     onPermissions: () -> Unit,
@@ -1958,6 +1961,10 @@ private fun settingsRowEntries(
 
                 SettingsItem.MANAGE_RULES -> {
                     row(section, title, stringResource(R.string.settings_manage_rules_summary), onManageRules)
+                }
+
+                SettingsItem.AUTO_FORWARD -> {
+                    row(section, title, stringResource(R.string.auto_forward_summary), onAutoForward)
                 }
 
                 SettingsItem.SIGNATURE -> {
