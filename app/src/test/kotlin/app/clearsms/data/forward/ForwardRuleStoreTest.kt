@@ -154,6 +154,7 @@ class ForwardRuleStoreTest {
         with(store.fromJson(old)!!.single()) {
             assertThat(viaSms).isTrue()
             assertThat(viaTelegram).isFalse()
+            assertThat(forwardCodes).isTrue()
         }
     }
 

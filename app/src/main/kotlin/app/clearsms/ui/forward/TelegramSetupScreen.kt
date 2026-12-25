@@ -1,7 +1,9 @@
 package app.clearsms.ui.forward
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,9 +34,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -42,6 +49,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.clearsms.R
+import app.clearsms.telegram.LinkedChat
 import app.clearsms.telegram.TelegramAccount
 import app.clearsms.telegram.TelegramError
 import app.clearsms.ui.components.SwipeDismissSnackbarHost
@@ -113,13 +121,11 @@ fun TelegramSetupScreen(
                 }
 
                 !account.connected -> {
-                    LinkStep(
-                        account = account,
-                        busy = state.busy,
-                        onOpen = open,
-                        onCheck = { viewModel.checkLink() },
-                        onStartOver = viewModel::disconnect,
-                    )
+                    Text(stringResource(R.string.telegram_step_start, account.botName))
+                    LinkButtons(account, busy = state.busy, onOpen = open, onCheck = { viewModel.checkLink() })
+                    TextButton(onClick = viewModel::disconnect, enabled = !state.busy) {
+                        Text(stringResource(R.string.telegram_other_bot))
+                    }
                 }
 
                 else -> {
@@ -127,9 +133,16 @@ fun TelegramSetupScreen(
                     Connected(
                         account = account,
                         busy = state.busy,
-                        onTest = { viewModel.sendTest(testText) },
+                        onTest = { viewModel.sendTest(it, testText) },
+                        onRemove = viewModel::removeChat,
                         onDisconnect = viewModel::disconnect,
                     )
+                    Text(
+                        text = stringResource(R.string.telegram_add_chat),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    LinkButtons(account, busy = state.busy, onOpen = open, onCheck = { viewModel.checkLink() })
                 }
             }
             Text(
@@ -166,59 +179,117 @@ private fun KeyStep(
     }
 }
 
+/** The ways to link a chat: the user's own, a group, or somebody else's. */
 @Composable
-private fun LinkStep(
+private fun LinkButtons(
     account: TelegramAccount,
     busy: Boolean,
     onOpen: (String) -> Unit,
     onCheck: () -> Unit,
-    onStartOver: () -> Unit,
 ) {
-    Text(stringResource(R.string.telegram_step_start, account.botName))
-    Button(onClick = { onOpen(account.linkUrl) }) { Text(stringResource(R.string.telegram_open_bot)) }
-    OutlinedButton(onClick = onCheck, enabled = !busy) { Text(stringResource(R.string.telegram_check)) }
-    TextButton(onClick = onStartOver, enabled = !busy) { Text(stringResource(R.string.telegram_other_bot)) }
+    val context = LocalContext.current
+    val shareText = stringResource(R.string.telegram_share_text, account.linkUrl)
+    Button(onClick = { onOpen(account.linkUrl) }) { Text(stringResource(R.string.telegram_link_me)) }
+    OutlinedButton(onClick = { onOpen(account.groupLinkUrl) }) { Text(stringResource(R.string.telegram_link_group)) }
+    OutlinedButton(
+        onClick = {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText)
+            context.startActivity(Intent.createChooser(send, null))
+        },
+    ) { Text(stringResource(R.string.telegram_link_other)) }
+    Text(
+        text = stringResource(R.string.telegram_link_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    TextButton(onClick = onCheck, enabled = !busy) { Text(stringResource(R.string.telegram_check)) }
 }
 
 @Composable
 private fun Connected(
     account: TelegramAccount,
     busy: Boolean,
-    onTest: () -> Unit,
+    onTest: (LinkedChat) -> Unit,
+    onRemove: (Long) -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    var confirming by rememberSaveable { mutableStateOf(false) }
-    Text(
-        text = stringResource(R.string.telegram_connected_to, account.chatName),
-        style = MaterialTheme.typography.titleMedium,
-    )
+    var disconnecting by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf<Long?>(null) }
     Text(stringResource(R.string.telegram_through_bot, account.botName))
-    account.lastFailure?.let {
-        Text(
-            text = stringResource(R.string.telegram_last_failed, errorText(it)),
-            color = MaterialTheme.colorScheme.error,
+    account.chats.forEach { chat ->
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(chatLabel(chat))
+                ChatFailure(chat)
+            }
+            TextButton(onClick = { onTest(chat) }, enabled = !busy) { Text(stringResource(R.string.telegram_send_test)) }
+            TooltipIconButton(
+                label = stringResource(R.string.auto_forward_remove_entry, chat.name),
+                onClick = { removing = chat.key },
+                icon = Icons.Outlined.Delete,
+            )
+        }
+    }
+    OutlinedButton(onClick = { disconnecting = true }, enabled = !busy) { Text(stringResource(R.string.telegram_disconnect)) }
+    if (disconnecting) {
+        ConfirmDialog(
+            title = stringResource(R.string.telegram_disconnect_title),
+            text = stringResource(R.string.telegram_disconnect_text),
+            action = stringResource(R.string.telegram_disconnect),
+            onConfirm = onDisconnect,
+            onClose = { disconnecting = false },
         )
     }
-    Button(onClick = onTest, enabled = !busy) { Text(stringResource(R.string.telegram_send_test)) }
-    OutlinedButton(onClick = { confirming = true }, enabled = !busy) { Text(stringResource(R.string.telegram_disconnect)) }
-    if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.telegram_disconnect_title)) },
-            text = { Text(stringResource(R.string.telegram_disconnect_text)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirming = false
-                        onDisconnect()
-                    },
-                ) { Text(stringResource(R.string.telegram_disconnect)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
+    account.chats.firstOrNull { it.key == removing }?.let { chat ->
+        ConfirmDialog(
+            title = stringResource(R.string.telegram_remove_title, chat.name),
+            text = stringResource(R.string.telegram_remove_text),
+            action = stringResource(R.string.telegram_remove),
+            onConfirm = { onRemove(chat.key) },
+            onClose = { removing = null },
         )
     }
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    text: String,
+    action: String,
+    onConfirm: () -> Unit,
+    onClose: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onClose()
+                    onConfirm()
+                },
+            ) { Text(action) }
+        },
+        dismissButton = {
+            TextButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+/** "Family (group)": who reads the copies matters when choosing. */
+@Composable
+internal fun chatLabel(chat: LinkedChat): String = if (chat.group) stringResource(R.string.telegram_group_name, chat.name) else chat.name
+
+/** Says that the last copy to [chat] did not arrive; nothing when it did. */
+@Composable
+internal fun ChatFailure(chat: LinkedChat) {
+    val failure = chat.lastFailure ?: return
+    Text(
+        text = stringResource(R.string.telegram_last_failed, chat.name, errorText(failure)),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
 }
 
 @Composable
@@ -227,6 +298,7 @@ private fun noticeText(notice: TelegramNotice): String =
         TelegramNotice.NotAKey -> stringResource(R.string.telegram_not_a_key)
         TelegramNotice.NotStarted -> stringResource(R.string.telegram_not_started)
         TelegramNotice.TestSent -> stringResource(R.string.telegram_test_sent)
+        is TelegramNotice.Linked -> stringResource(R.string.telegram_connected_to, notice.name)
         is TelegramNotice.Failed -> errorText(notice.error)
     }
 

@@ -50,13 +50,16 @@ sealed interface TelegramResult<out T> {
 
     data class Failed(
         val error: TelegramError,
+        /** The chat's new id, when a group was upgraded and Telegram gave it another one. */
+        val movedTo: Long? = null,
     ) : TelegramResult<Nothing>
 }
 
-/** A private chat somebody opened with the bot. */
+/** A chat that sent the bot this phone's link code. */
 data class TelegramChat(
     val id: Long,
     val name: String,
+    val group: Boolean = false,
 )
 
 data class HttpAnswer(
@@ -117,12 +120,13 @@ class TelegramApi(
         }
 
     /**
-     * The private chat that opened the bot with [linkCode], or null when nobody
-     * has yet. Anyone can find a bot and write to it, so only the code, which
+     * The chat, private or a group, that sent [botName] the [linkCode], or null
+     * when none has yet. Anyone can find a bot and write to it, so only the code, which
      * is shown on this phone alone, tells the user's chat from a stranger's.
      */
     fun findChat(
         token: String,
+        botName: String,
         linkCode: String,
     ): TelegramResult<TelegramChat?> {
         val query =
@@ -133,8 +137,15 @@ class TelegramApi(
                 putJsonArray("allowed_updates") { add(JsonPrimitive("message")) }
             }
         return when (val updates = call(token, "getUpdates", query) { it as? JsonArray }) {
-            is TelegramResult.Failed -> updates
-            is TelegramResult.Ok -> TelegramResult.Ok(updates.value.firstNotNullOfOrNull { linkedChat(it as? JsonObject, linkCode) })
+            is TelegramResult.Failed -> {
+                updates
+            }
+
+            is TelegramResult.Ok -> {
+                TelegramResult.Ok(
+                    updates.value.firstNotNullOfOrNull { linkedChat(it as? JsonObject, botName, linkCode) },
+                )
+            }
         }
     }
 
@@ -155,12 +166,20 @@ class TelegramApi(
 
     private fun linkedChat(
         update: JsonObject?,
+        botName: String,
         linkCode: String,
     ): TelegramChat? {
         val message = update?.get("message") as? JsonObject ?: return null
         val chat = message["chat"] as? JsonObject ?: return null
-        if (message.text("text") != "/start $linkCode" || chat.text("type") != "private") return null
+        // In a group the command names the bot it is meant for.
+        val command = message.text("text")
+        if (command != "/start $linkCode" && !command.equals("/start@$botName $linkCode", ignoreCase = true)) return null
         val id = (chat["id"] as? JsonPrimitive)?.longOrNull ?: return null
+        when (chat.text("type")) {
+            "private" -> Unit
+            "group", "supergroup" -> return TelegramChat(id, chat.text("title").orEmpty(), group = true)
+            else -> return null
+        }
         val name = listOfNotNull(chat.text("first_name"), chat.text("last_name")).joinToString(" ")
         return TelegramChat(id, name.ifBlank { chat.text("username").orEmpty() })
     }
@@ -193,15 +212,17 @@ class TelegramApi(
                 429, in 500..599 -> TelegramError.BUSY
                 else -> TelegramError.UNEXPECTED
             }
-        if (error != null) return TelegramResult.Failed(error)
-        val value =
+        val reply =
             try {
-                (Json.parseToJsonElement(answer.body) as? JsonObject)
-                    ?.takeIf { it.text("ok") == "true" }
-                    ?.let { read(it["result"]) }
+                Json.parseToJsonElement(answer.body) as? JsonObject
             } catch (_: IllegalArgumentException) {
                 null
             }
+        if (error != null) {
+            val movedTo = ((reply?.get("parameters") as? JsonObject)?.get("migrate_to_chat_id") as? JsonPrimitive)?.longOrNull
+            return TelegramResult.Failed(error, movedTo)
+        }
+        val value = reply?.takeIf { it.text("ok") == "true" }?.let { read(it["result"]) }
         return if (value == null) TelegramResult.Failed(TelegramError.UNEXPECTED) else TelegramResult.Ok(value)
     }
 

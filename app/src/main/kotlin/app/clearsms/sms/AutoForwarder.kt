@@ -7,6 +7,7 @@ import app.clearsms.diagnostics.Diag
 import app.clearsms.diagnostics.DiagField.Companion.count
 import app.clearsms.diagnostics.DiagField.Companion.flag
 import app.clearsms.telegram.TelegramOutbox
+import app.clearsms.telegram.TelegramStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -29,19 +30,24 @@ class AutoForwarder
         private val smsSender: SmsSender,
         private val subscriptions: SubscriptionSource,
         private val telegram: TelegramOutbox,
+        private val telegramStore: TelegramStore,
     ) {
+        /** [isCode]: the message carries a one-time code, which a forward may leave out. */
         suspend fun onReceived(
             sender: String,
             body: String,
             subscriptionId: Int?,
+            isCode: Boolean,
         ) {
             try {
                 val rules = store.rules.first()
-                queueForTelegram(rules, sender, body, subscriptionId)
-                val copies = ForwardPlanner.copiesFor(rules, sender, body, subscriptionId)
+                queueForTelegram(rules, sender, body, subscriptionId, isCode)
+                val copies = ForwardPlanner.copiesFor(rules, sender, body, subscriptionId, isCode)
                 if (copies.isEmpty()) return
                 val sims = subscriptions.activeSims()
-                val text = ForwardPlanner.copyText(sender, body)
+                // The slot alone: an unusual letter in a carrier's name would make every copy cost more SMS.
+                val sim = receivingSim(sims, subscriptionId)?.let { SimLabel.slotFirst(it.slotIndex + 1, "") }
+                val text = ForwardPlanner.copyText(sender, body, sim)
                 var sent = 0
                 for (copy in copies) {
                     // The other SIM is not a substitute: it may cost money or
@@ -72,16 +78,36 @@ class AutoForwarder
             sender: String,
             body: String,
             subscriptionId: Int?,
+            isCode: Boolean,
         ) {
-            if (!ForwardPlanner.goesToTelegram(rules, sender, body, subscriptionId)) return
+            if (rules.none { it.viaTelegram }) return
             try {
-                telegram.enqueue(ForwardPlanner.copyText(sender, body))
+                val firstChat =
+                    telegramStore.account
+                        .first()
+                        ?.chats
+                        ?.firstOrNull()
+                        ?.key
+                val chats = ForwardPlanner.telegramChatsFor(rules, sender, body, subscriptionId, isCode, firstChat)
+                if (chats.isEmpty()) return
+                val sim =
+                    receivingSim(
+                        subscriptions.activeSims(),
+                        subscriptionId,
+                    )?.let { SimLabel.slotFirst(it.slotIndex + 1, it.displayName) }
+                telegram.enqueue(ForwardPlanner.copyText(sender, body, sim), chats)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Diag.e(TAG, "queueing for Telegram failed", e)
             }
         }
+
+        /** The SIM a message arrived on, or null when there is only one and naming it would say nothing. */
+        private fun receivingSim(
+            sims: List<SimInfo>,
+            subscriptionId: Int?,
+        ): SimInfo? = if (sims.size < 2) null else sims.firstOrNull { it.subscriptionId == subscriptionId }
 
         /** With two SIMs and no choice, name one: the platform default may be "ask every time", which cannot be asked here. */
         private fun defaultSim(sims: List<SimInfo>): Int? =

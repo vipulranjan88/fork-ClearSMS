@@ -41,6 +41,9 @@ sealed interface ForwardEditorError {
 
     data object TelegramNotConnected : ForwardEditorError
 
+    /** Several chats are linked and none is chosen. */
+    data object NoChat : ForwardEditorError
+
     data object NoRecipient : ForwardEditorError
 
     data class InvalidRecipient(
@@ -61,6 +64,9 @@ data class ForwardEditorState(
     val name: String = "",
     val viaSms: Boolean = true,
     val viaTelegram: Boolean = false,
+    /** Keys of the chosen chats; read through [chosenChats]. */
+    val telegramChats: List<Long> = emptyList(),
+    val forwardCodes: Boolean = true,
     val recipients: List<String> = emptyList(),
     val senders: List<String> = emptyList(),
     val texts: List<String> = emptyList(),
@@ -75,6 +81,12 @@ data class ForwardEditorState(
     val saved: Boolean = false,
 ) {
     val dualSim: Boolean get() = sims.size >= 2
+
+    /** The chosen chats that are still linked. With only one linked there is nothing to choose. */
+    fun chosenChats(account: TelegramAccount?): List<Long> {
+        val linked = account?.chats.orEmpty().map { it.key }
+        return if (linked.size == 1) linked else linked.filter { it in telegramChats }
+    }
 
     /** The chosen SIM is known not to be in the phone. */
     val sendingSimMissing: Boolean
@@ -118,6 +130,12 @@ class ForwardEditorViewModel
             viewModelScope.launch(ioDispatcher) {
                 val rules = store.rules.first()
                 val sims = subscriptions.activeSims()
+                val firstChat =
+                    telegram.account
+                        .first()
+                        ?.chats
+                        ?.firstOrNull()
+                        ?.key
                 val rule = rules.firstOrNull { it.id == ruleId }
                 original = rule
                 // With two SIMs the question always has an answer to start from.
@@ -131,6 +149,12 @@ class ForwardEditorViewModel
                         name = rule?.name ?: defaultName(rules),
                         viaSms = rule?.viaSms ?: true,
                         viaTelegram = rule?.viaTelegram ?: false,
+                        telegramChats =
+                            rule?.telegramChats.orEmpty().ifEmpty {
+                                // Saved when there was only one chat, the first.
+                                listOfNotNull(firstChat.takeIf { rule?.viaTelegram == true })
+                            },
+                        forwardCodes = rule?.forwardCodes ?: true,
                         recipients = rule?.recipients.orEmpty(),
                         senders = rule?.senders.orEmpty(),
                         texts = rule?.texts.orEmpty(),
@@ -145,6 +169,13 @@ class ForwardEditorViewModel
         fun onViaSmsChange(on: Boolean) = edit { it.copy(viaSms = on) }
 
         fun onViaTelegramChange(on: Boolean) = edit { it.copy(viaTelegram = on) }
+
+        fun onTelegramChatChange(
+            key: Long,
+            on: Boolean,
+        ) = edit { it.copy(telegramChats = if (on) it.telegramChats + key else it.telegramChats - key) }
+
+        fun onForwardCodesChange(on: Boolean) = edit { it.copy(forwardCodes = on) }
 
         fun onReceivingSimChange(subscriptionId: Int?) = edit { it.copy(receivingSim = subscriptionId) }
 
@@ -194,8 +225,11 @@ class ForwardEditorViewModel
             }
             state.update { it.copy(saving = true) }
             viewModelScope.launch(ioDispatcher) {
-                if (draft.viaTelegram && telegram.account.first()?.connected != true) {
-                    state.update { it.copy(saving = false, error = ForwardEditorError.TelegramNotConnected) }
+                val account = telegram.account.first()
+                val chats = if (draft.viaTelegram) draft.chosenChats(account) else emptyList()
+                if (draft.viaTelegram && chats.isEmpty()) {
+                    val problem = if (account?.connected == true) ForwardEditorError.NoChat else ForwardEditorError.TelegramNotConnected
+                    state.update { it.copy(saving = false, error = problem) }
                     return@launch
                 }
                 val rule =
@@ -210,6 +244,8 @@ class ForwardEditorViewModel
                         enabled = original?.enabled ?: true,
                         viaSms = draft.viaSms,
                         viaTelegram = draft.viaTelegram,
+                        telegramChats = chats,
+                        forwardCodes = draft.forwardCodes,
                     )
                 val result = store.save(rule)
                 state.update {

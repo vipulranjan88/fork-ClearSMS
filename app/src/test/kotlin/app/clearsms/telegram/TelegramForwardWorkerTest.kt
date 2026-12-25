@@ -23,33 +23,45 @@ class TelegramForwardWorkerTest {
     private val token = "123456789:" + "S".repeat(35)
     private val store = TelegramStore(InMemoryPreferencesDataStore())
     private var status = 200
+    private var movedTo: Long? = null
     private val sent = mutableListOf<String>()
     private val api =
         TelegramApi { _, json ->
             sent += json
-            HttpAnswer(status, """{"ok":true,"result":{}}""")
+            val moved = movedTo?.takeIf { !json.contains(""""chat_id":$it,""") }
+            if (moved != null) {
+                HttpAnswer(400, """{"ok":false,"parameters":{"migrate_to_chat_id":$moved}}""")
+            } else {
+                HttpAnswer(status, """{"ok":true,"result":{}}""")
+            }
         }
 
     private fun connect() =
         runBlocking {
             store.startLinking(token, "bot")
-            store.link(token, TelegramChat(42, "Asha"))
+            store.link(store.account.first()!!, TelegramChat(42, "Asha"))
+            store.link(store.account.first()!!, TelegramChat(-5, "Family", group = true))
         }
 
     private fun account() = runBlocking { store.account.first() }
 
-    private fun run(queuedAt: Long = System.currentTimeMillis()): ListenableWorker.Result {
+    private fun failure(key: Long = 42) = account()!!.chats.single { it.key == key }.lastFailure
+
+    private fun run(
+        queuedAt: Long = System.currentTimeMillis(),
+        chat: Long = 42,
+    ): ListenableWorker.Result {
         val factory =
             object : WorkerFactory() {
                 override fun createWorker(
                     appContext: Context,
                     workerClassName: String,
                     workerParameters: WorkerParameters,
-                ) = TelegramForwardWorker(appContext, workerParameters, store, api, Dispatchers.IO)
+                ) = TelegramForwardWorker(appContext, workerParameters, store, TelegramSender(store, api, Dispatchers.IO))
             }
         val worker =
             TestListenableWorkerBuilder<TelegramForwardWorker>(ApplicationProvider.getApplicationContext<Context>())
-                .setInputData(TelegramForwardWorker.request("Fwd from X: secret text", queuedAt).workSpec.input)
+                .setInputData(TelegramForwardWorker.request("Fwd from X: secret text", chat, queuedAt).workSpec.input)
                 .setWorkerFactory(factory)
                 .build()
         return runBlocking { worker.doWork() }
@@ -58,11 +70,11 @@ class TelegramForwardWorkerTest {
     @Test
     fun `a copy goes to the linked chat and clears an earlier failure`() {
         connect()
-        runBlocking { store.noteResult(token, TelegramError.CHAT_REFUSED) }
+        runBlocking { store.noteResult(42, TelegramError.CHAT_REFUSED) }
 
         assertThat(run()).isEqualTo(ListenableWorker.Result.success())
         assertThat(sent.single()).contains(""""chat_id":42""")
-        assertThat(account()?.lastFailure).isNull()
+        assertThat(failure()).isNull()
     }
 
     @Test
@@ -81,12 +93,12 @@ class TelegramForwardWorkerTest {
         connect()
         status = 503
         assertThat(run()).isEqualTo(ListenableWorker.Result.retry())
-        assertThat(account()?.lastFailure).isNull()
+        assertThat(failure()).isNull()
         assertThat(run(queuedAt = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(25))).isEqualTo(ListenableWorker.Result.failure())
-        assertThat(account()?.lastFailure).isEqualTo(TelegramError.BUSY)
+        assertThat(failure()).isEqualTo(TelegramError.BUSY)
         status = 403
         assertThat(run()).isEqualTo(ListenableWorker.Result.failure())
-        assertThat(account()?.lastFailure).isEqualTo(TelegramError.CHAT_REFUSED)
+        assertThat(failure()).isEqualTo(TelegramError.CHAT_REFUSED)
     }
 
     @Test
@@ -106,7 +118,7 @@ class TelegramForwardWorkerTest {
 
     @Test
     fun `the request waits for internet`() {
-        val spec = TelegramForwardWorker.request("x", 0).workSpec
+        val spec = TelegramForwardWorker.request("x", 42, 0).workSpec
         assertThat(spec.constraints.requiredNetworkType).isEqualTo(NetworkType.CONNECTED)
         assertThat(spec.expedited).isTrue()
     }
@@ -119,7 +131,34 @@ class TelegramForwardWorkerTest {
         assertThat(parts.joinToString("")).isEqualTo(text)
         assertThat(parts[0]).hasLength(2_999)
         // Building the request fails when a piece is over WorkManager's limit.
-        parts.forEach { TelegramForwardWorker.request(it, 0) }
+        parts.forEach { TelegramForwardWorker.request(it, 42, 0) }
         assertThat(TelegramForwardWorker.split("short")).containsExactly("short")
+    }
+
+    @Test
+    fun `each chat gets its own copy, and a removed one gets nothing`() {
+        connect()
+        assertThat(run(chat = -5)).isEqualTo(ListenableWorker.Result.success())
+        assertThat(sent.single()).contains(""""chat_id":-5""")
+        status = 403
+        run(chat = -5)
+        assertThat(failure(-5)).isEqualTo(TelegramError.CHAT_REFUSED)
+        assertThat(failure(42)).isNull()
+
+        runBlocking { store.removeChat(-5) }
+        sent.clear()
+        assertThat(run(chat = -5)).isEqualTo(ListenableWorker.Result.failure())
+        assertThat(sent).isEmpty()
+    }
+
+    @Test
+    fun `a group that moved is followed, and forwards still find it`() {
+        connect()
+        movedTo = -1005
+        assertThat(run(chat = -5)).isEqualTo(ListenableWorker.Result.success())
+        assertThat(sent).hasSize(2)
+        val group = account()!!.chats.single { it.group }
+        assertThat(group.id).isEqualTo(-1005)
+        assertThat(group.key).isEqualTo(-5)
     }
 }

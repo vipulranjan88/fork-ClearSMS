@@ -179,7 +179,7 @@ class ForwardEditorViewModelTest {
     private fun connectTelegram() =
         runBlocking {
             telegram.startLinking("key", "bot")
-            telegram.link("key", TelegramChat(42, "Asha"))
+            telegram.link(telegram.account.first()!!, TelegramChat(42, "Asha"))
         }
 
     @Test
@@ -212,6 +212,7 @@ class ForwardEditorViewModelTest {
             assertThat(viaTelegram).isTrue()
             assertThat(recipients).isEmpty()
             assertThat(sendingSim).isNull()
+            assertThat(telegramChats).containsExactly(42L)
         }
     }
 
@@ -242,5 +243,53 @@ class ForwardEditorViewModelTest {
         connectTelegram()
         editor.save()
         assertThat(editor.uiState.value.saved).isTrue()
+    }
+
+    @Test
+    fun `with several chats one has to be chosen, and a removed one is dropped on saving`() {
+        connectTelegram()
+        runBlocking {
+            telegram.link(telegram.account.first()!!, TelegramChat(-5, "Family", group = true))
+            telegram.link(telegram.account.first()!!, TelegramChat(-6, "Work", group = true))
+        }
+        val editor = editor()
+        editor.onViaSmsChange(false)
+        editor.onViaTelegramChange(true)
+        editor.save()
+        assertThat(editor.uiState.value.error).isEqualTo(ForwardEditorError.NoChat)
+
+        editor.onTelegramChatChange(-5, true)
+        editor.onTelegramChatChange(-6, true)
+        editor.onTelegramChatChange(42, true)
+        editor.onTelegramChatChange(42, false)
+        editor.save()
+        assertThat(rules().single().telegramChats).containsExactly(-5L, -6L)
+
+        runBlocking { telegram.removeChat(-5) }
+        val again = editor(rules().single().id)
+        again.save()
+        assertThat(rules().single().telegramChats).containsExactly(-6L)
+    }
+
+    @Test
+    fun `a Telegram forward from when there was one chat opens with that chat chosen`() {
+        connectTelegram()
+        runBlocking {
+            telegram.link(telegram.account.first()!!, TelegramChat(-5, "Family", group = true))
+            store.save(ForwardRule("a", "Old", emptyList(), viaSms = false, viaTelegram = true))
+        }
+        assertThat(editor("a").uiState.value.telegramChats).containsExactly(42L)
+    }
+
+    @Test
+    fun `codes are forwarded unless switched off`() {
+        val editor = editor()
+        assertThat(editor.uiState.value.forwardCodes).isTrue()
+        editor.onForwardCodesChange(false)
+        editor.onRecipientInputChange("+15550001111")
+        editor.save()
+
+        assertThat(rules().single().forwardCodes).isFalse()
+        assertThat(editor(rules().single().id).uiState.value.forwardCodes).isFalse()
     }
 }

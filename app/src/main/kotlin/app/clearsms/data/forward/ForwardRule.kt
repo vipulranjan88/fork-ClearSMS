@@ -24,16 +24,22 @@ data class ForwardRule(
     val enabled: Boolean = true,
     /** Copies go to [recipients] by SMS. The default, so forwards saved before Telegram existed keep working. */
     val viaSms: Boolean = true,
-    /** Copies go to the linked Telegram chat. At least one of the two is always on. */
+    /** Copies go to [telegramChats]. At least one of the two is always on. */
     val viaTelegram: Boolean = false,
+    /** Keys of the linked chats that get a copy; empty = the first linked one (forwards saved when there was only one). */
+    val telegramChats: List<Long> = emptyList(),
+    /** Whether messages with a one-time code are copied too. */
+    val forwardCodes: Boolean = true,
 ) {
     /** Whether this rule, switched on or not, picks the message. Both filters must match when both are set. */
     fun matches(
         sender: String,
         body: String,
         subscriptionId: Int?,
+        isCode: Boolean,
     ): Boolean =
-        (receivingSim == null || receivingSim == subscriptionId) &&
+        (forwardCodes || !isCode) &&
+            (receivingSim == null || receivingSim == subscriptionId) &&
             (senders.isEmpty() || senders.any { senderMatches(it, sender) }) &&
             (texts.isEmpty() || texts.any { body.contains(it, ignoreCase = true) })
 
@@ -48,6 +54,8 @@ data class ForwardRule(
         listOf(
             viaSms,
             viaTelegram,
+            telegramChats.toSet(),
+            forwardCodes,
             receivingSim,
             sendingSim,
             recipients.mapTo(HashSet(), ::phoneKey),
@@ -95,11 +103,12 @@ object ForwardPlanner {
      */
     const val MARKER = "Fwd from "
 
-    /** The text of a copy: who it came from, then the message unchanged. */
+    /** The text of a copy: who it came from, [sim] it arrived on when that says something, then the message unchanged. */
     fun copyText(
         sender: String,
         body: String,
-    ): String = "$MARKER$sender: $body"
+        sim: String?,
+    ): String = "$MARKER$sender${if (sim == null) "" else " ($sim)"}: $body"
 
     /**
      * The copies to send by SMS for one message. Each number gets it once, from the
@@ -111,20 +120,32 @@ object ForwardPlanner {
         sender: String,
         body: String,
         subscriptionId: Int?,
+        isCode: Boolean,
     ): List<ForwardCopy> {
         if (body.startsWith(MARKER)) return emptyList()
         return rules
-            .filter { it.enabled && it.viaSms && it.matches(sender, body, subscriptionId) }
+            .filter { it.enabled && it.viaSms && it.matches(sender, body, subscriptionId, isCode) }
             .flatMap { rule -> rule.recipients.map { ForwardCopy(ForwardRule.plainNumber(it), rule.sendingSim) } }
             .filterNot { SenderNormalizer.sameSender(it.recipient, sender) }
             .distinctBy { ForwardRule.phoneKey(it.recipient) }
     }
 
-    /** Whether the linked Telegram chat gets a copy: one, however many rules match. */
-    fun goesToTelegram(
+    /**
+     * The linked chats that get a copy, each once however many rules match.
+     * [firstChat] stands in for rules that name none.
+     */
+    fun telegramChatsFor(
         rules: List<ForwardRule>,
         sender: String,
         body: String,
         subscriptionId: Int?,
-    ): Boolean = !body.startsWith(MARKER) && rules.any { it.enabled && it.viaTelegram && it.matches(sender, body, subscriptionId) }
+        isCode: Boolean,
+        firstChat: Long?,
+    ): List<Long> {
+        if (body.startsWith(MARKER)) return emptyList()
+        return rules
+            .filter { it.enabled && it.viaTelegram && it.matches(sender, body, subscriptionId, isCode) }
+            .flatMap { it.telegramChats.ifEmpty { listOfNotNull(firstChat) } }
+            .distinct()
+    }
 }

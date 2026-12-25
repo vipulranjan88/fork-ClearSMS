@@ -42,6 +42,7 @@ import app.clearsms.R
 import app.clearsms.data.forward.ForwardRule
 import app.clearsms.sms.DefaultSmsAppHelper
 import app.clearsms.sms.SimInfo
+import app.clearsms.telegram.LinkedChat
 import app.clearsms.telegram.TelegramAccount
 import app.clearsms.ui.components.DeleteConfirmationDialog
 import app.clearsms.ui.components.EmptyState
@@ -107,7 +108,7 @@ fun AutoForwardScreen(
                         ForwardRow(
                             rule = rule,
                             sims = state.sims,
-                            telegramConnected = state.telegram?.connected == true,
+                            chats = state.telegram?.chats.orEmpty(),
                             onClick = { onEdit(rule.id) },
                             onToggle = { viewModel.setEnabled(rule.id, it) },
                             onDelete = { deleting = rule },
@@ -147,15 +148,10 @@ private fun TelegramRow(
                     when {
                         account == null -> stringResource(R.string.telegram_not_connected)
                         !account.connected -> stringResource(R.string.telegram_unfinished)
-                        else -> stringResource(R.string.telegram_connected_to, account.chatName)
+                        else -> stringResource(R.string.telegram_connected_to, account.chats.joinToString { it.name })
                     },
                 )
-                account?.lastFailure?.let {
-                    Text(
-                        text = stringResource(R.string.telegram_last_failed, errorText(it)),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                account?.chats?.forEach { ChatFailure(it) }
             }
         },
     )
@@ -165,7 +161,7 @@ private fun TelegramRow(
 private fun ForwardRow(
     rule: ForwardRule,
     sims: List<SimInfo>,
-    telegramConnected: Boolean,
+    chats: List<LinkedChat>,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit,
@@ -176,14 +172,15 @@ private fun ForwardRow(
         headlineContent = { Text(rule.name) },
         supportingContent = {
             Column {
-                forwardSummary(rule, sims).forEach { Text(it) }
+                forwardSummary(rule, sims, chats).forEach { Text(it) }
                 if (simMissing) {
                     Text(
                         text = stringResource(R.string.auto_forward_sim_missing),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                if (rule.viaTelegram && !telegramConnected) {
+                val linked = chats.map { it.key }
+                if (rule.viaTelegram && (linked.isEmpty() || !linked.containsAll(rule.telegramChats))) {
                     Text(
                         text = stringResource(R.string.telegram_rule_not_connected),
                         color = MaterialTheme.colorScheme.error,
@@ -213,13 +210,20 @@ private fun ForwardRow(
 private fun forwardSummary(
     rule: ForwardRule,
     sims: List<SimInfo>,
+    chats: List<LinkedChat>,
 ): List<String> =
     buildList {
         if (rule.viaSms) add(stringResource(R.string.auto_forward_row_to, rule.recipients.joinToString()))
-        if (rule.viaTelegram) add(stringResource(R.string.auto_forward_row_to, stringResource(R.string.telegram_title)))
+        if (rule.viaTelegram) {
+            val names = if (rule.telegramChats.isEmpty()) chats.take(1) else chats.filter { it.key in rule.telegramChats }
+            val telegram = stringResource(R.string.telegram_title)
+            val to = if (names.isEmpty()) telegram else "$telegram (${names.joinToString { it.name }})"
+            add(stringResource(R.string.auto_forward_row_to, to))
+        }
         if (rule.senders.isNotEmpty()) add(stringResource(R.string.auto_forward_row_senders, rule.senders.joinToString()))
         if (rule.texts.isNotEmpty()) add(stringResource(R.string.auto_forward_row_texts, rule.texts.joinToString()))
         if (rule.senders.isEmpty() && rule.texts.isEmpty()) add(stringResource(R.string.auto_forward_row_everything))
+        if (!rule.forwardCodes) add(stringResource(R.string.auto_forward_row_no_codes))
         if (sims.size >= 2) {
             simName(sims, rule.receivingSim)?.let { add(stringResource(R.string.auto_forward_row_received_on, it)) }
             simName(sims, rule.sendingSim)?.let { add(stringResource(R.string.auto_forward_row_sent_from, it)) }

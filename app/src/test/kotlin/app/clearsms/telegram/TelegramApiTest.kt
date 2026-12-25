@@ -29,7 +29,7 @@ class TelegramApiTest {
 
     private fun find(vararg updates: String): TelegramResult<TelegramChat?> {
         answer = HttpAnswer(200, """{"ok":true,"result":[${updates.joinToString()}]}""")
-        return api.findChat(token, "c0de")
+        return api.findChat(token, "my_bot", "c0de")
     }
 
     @Test
@@ -45,12 +45,13 @@ class TelegramApiTest {
     }
 
     @Test
-    fun `only the private chat that sent the code is linked`() {
+    fun `only a chat that sent the code is linked`() {
         assertThat(find()).isEqualTo(TelegramResult.Ok(null))
         val stranger = update("/start", id = 7, name = "Stranger")
         val guess = update("/start other", id = 8)
-        val group = update("/start c0de", type = "group", id = -9)
-        assertThat(find(stranger, guess, group)).isEqualTo(TelegramResult.Ok(null))
+        val channel = update("/start c0de", type = "channel", id = -9)
+        val otherBot = update("/start@other_bot c0de", type = "group", id = -8)
+        assertThat(find(stranger, guess, channel, otherBot)).isEqualTo(TelegramResult.Ok(null))
         assertThat(find(update("/start c0de"), stranger)).isEqualTo(TelegramResult.Ok(TelegramChat(42, "Asha")))
     }
 
@@ -115,5 +116,15 @@ class TelegramApiTest {
                 .toList()
         assertWithMessage("files using the internet").that(users).containsExactly("TelegramApi.kt")
         assertThat(TelegramApi.HOST).isEqualTo("api.telegram.org")
+    }
+
+    @Test
+    fun `a group is linked by its title, and followed when Telegram gives it a new id`() {
+        for (type in listOf("group", "supergroup")) {
+            val update = """{"message":{"text":"/start@My_Bot c0de","chat":{"id":-5,"type":"$type","title":"Family"}}}"""
+            assertThat(find(update)).isEqualTo(TelegramResult.Ok(TelegramChat(-5, "Family", group = true)))
+        }
+        answer = HttpAnswer(400, """{"ok":false,"error_code":400,"parameters":{"migrate_to_chat_id":-1005}}""")
+        assertThat(api.send(token, -5, "x")).isEqualTo(TelegramResult.Failed(TelegramError.CHAT_REFUSED, movedTo = -1005))
     }
 }

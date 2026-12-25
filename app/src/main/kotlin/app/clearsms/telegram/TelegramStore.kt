@@ -12,25 +12,50 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.security.SecureRandom
 
-/** The user's own Telegram bot, and the chat it writes to once that is linked. */
+/** One chat the bot may write to. */
+@Serializable
+data class LinkedChat(
+    /** What forwards refer to. Stays the same when Telegram gives the chat a new [id]. */
+    val key: Long,
+    val id: Long,
+    val name: String,
+    val group: Boolean = false,
+    /** Why the last copy was given up; null once one arrives. */
+    val lastFailure: TelegramError? = null,
+)
+
+/** The user's own Telegram bot, and the chats linked to it. */
 @Serializable
 data class TelegramAccount(
     val token: String,
     val botName: String,
-    /** Sent by the user's chat when they press Start; see [TelegramApi.findChat]. */
+    /** Sent by the next chat to be linked; see [TelegramApi.findChat]. Each one works once. */
     val linkCode: String,
-    val chatId: Long? = null,
-    val chatName: String = "",
-    /** Why the last copy was given up; null once one arrives. */
-    val lastFailure: TelegramError? = null,
+    val chats: List<LinkedChat> = emptyList(),
+    /** The only chat, as the first version of this feature stored it. */
+    private val chatId: Long? = null,
+    private val chatName: String = "",
+    private val lastFailure: TelegramError? = null,
 ) {
-    val connected: Boolean get() = chatId != null
+    val connected: Boolean get() = chats.isNotEmpty()
 
     /** Opens the bot in Telegram; its Start button sends the link code. */
     val linkUrl: String get() = "https://t.me/$botName?start=$linkCode"
 
+    /** Lets the user pick a group to add the bot to, which sends the link code there. */
+    val groupLinkUrl: String get() = "https://t.me/$botName?startgroup=$linkCode"
+
+    internal fun upgraded(): TelegramAccount =
+        if (chatId ==
+            null
+        ) {
+            this
+        } else {
+            copy(chats = listOf(LinkedChat(chatId, chatId, chatName)) + chats, chatId = null, chatName = "", lastFailure = null)
+        }
+
     /** Keeps the key and the code out of anything that prints this. */
-    override fun toString(): String = "TelegramAccount(connected=$connected)"
+    override fun toString(): String = "TelegramAccount(chats=${chats.size})"
 }
 
 /**
@@ -42,23 +67,44 @@ class TelegramStore(
 ) {
     val account: Flow<TelegramAccount?> = dataStore.data.map { decode(it[KEY]) }.distinctUntilChanged()
 
-    /** Remembers a bot that works; its chat still has to be linked. */
+    /** Remembers a bot that works; its chats still have to be linked. */
     suspend fun startLinking(
         token: String,
         botName: String,
     ) = update { TelegramAccount(token, botName, newLinkCode()) }
 
-    /** Links [chat], unless the bot was replaced or removed since [token] was read. */
+    /** Links [chat], unless [account] was replaced or removed meanwhile. Its code is spent: the next chat needs a new one. */
     suspend fun link(
-        token: String,
+        account: TelegramAccount,
         chat: TelegramChat,
-    ) = update { it?.takeIf { stored -> stored.token == token }?.copy(chatId = chat.id, chatName = chat.name, lastFailure = null) ?: it }
+    ) = update { stored ->
+        if (stored == null || stored.linkCode != account.linkCode) return@update stored
+        val known = stored.chats.firstOrNull { it.id == chat.id }
+        val linked = LinkedChat(known?.key ?: chat.id, chat.id, chat.name, chat.group)
+        stored.copy(
+            chats = if (known == null) stored.chats + linked else stored.chats.map { if (it.id == chat.id) linked else it },
+            linkCode = newLinkCode(),
+        )
+    }
 
-    /** Notes how sending with [token] ended; [failure] null means it worked. */
+    suspend fun removeChat(key: Long) = update { stored -> stored?.copy(chats = stored.chats.filterNot { it.key == key }) }
+
+    /** Notes how sending ended; [failure] null means it worked. */
     suspend fun noteResult(
-        token: String,
+        key: Long,
         failure: TelegramError?,
-    ) = update { if (it?.token == token) it.copy(lastFailure = failure) else it }
+    ) = updateChat(key) { it.copy(lastFailure = failure) }
+
+    /** Telegram gave the chat a new id. */
+    suspend fun moveChat(
+        key: Long,
+        newId: Long,
+    ) = updateChat(key) { it.copy(id = newId) }
+
+    private suspend fun updateChat(
+        key: Long,
+        change: (LinkedChat) -> LinkedChat,
+    ) = update { stored -> stored?.copy(chats = stored.chats.map { if (it.key == key) change(it) else it }) }
 
     suspend fun disconnect() = update { null }
 
@@ -74,7 +120,7 @@ class TelegramStore(
     private fun decode(stored: String?): TelegramAccount? =
         stored?.let {
             try {
-                Json.decodeFromString(TelegramAccount.serializer(), it)
+                Json.decodeFromString(TelegramAccount.serializer(), it).upgraded()
             } catch (_: IllegalArgumentException) {
                 // Not logged with its cause: the message quotes the stored text, key included.
                 Diag.w(TAG, "stored Telegram connection unreadable")
