@@ -6,10 +6,7 @@ import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.ForwardToInbox
 import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
@@ -20,6 +17,18 @@ import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.clearsms.R
 import app.clearsms.domain.model.EnabledSections
+
+/** The headings of the top-level Settings screen, in display order. */
+enum class SettingsGroup(
+    @StringRes val titleRes: Int,
+) {
+    GENERAL(R.string.settings_group_general),
+
+    // Not "Messages": its first entry is already called that.
+    SMS(R.string.settings_group_sms),
+    TABS(R.string.settings_group_tabs),
+    APP(R.string.settings_group_app),
+}
 
 /**
  * Settings sections in display order - enum declaration order IS the order
@@ -44,43 +53,35 @@ import app.clearsms.domain.model.EnabledSections
  * once. Finance reuses the bottom bar's wallet so the two surfaces agree.
  */
 enum class SettingsSection(
+    val group: SettingsGroup,
     @StringRes val titleRes: Int,
     val icon: ImageVector,
     val subScreen: Boolean = true,
 ) {
-    MESSAGES(R.string.settings_section_messages, Icons.AutoMirrored.Outlined.Chat),
-    APPEARANCE(R.string.settings_section_appearance, Icons.Outlined.Palette),
-    NOTIFICATIONS(R.string.settings_section_notification, Icons.Outlined.Notifications),
+    APPEARANCE(SettingsGroup.GENERAL, R.string.settings_section_appearance, Icons.Outlined.Palette),
+    NOTIFICATIONS(SettingsGroup.GENERAL, R.string.settings_section_notification, Icons.Outlined.Notifications),
 
     // Privacy (GitHub #192): the app lock, its timing, hidden notification
     // text and the balance lock, together. A padlock, the glyph the lock
     // screen itself shows.
-    PRIVACY(R.string.settings_section_privacy, Icons.Outlined.Lock),
+    PRIVACY(SettingsGroup.GENERAL, R.string.settings_section_privacy, Icons.Outlined.Lock),
+    MESSAGES(SettingsGroup.SMS, R.string.settings_section_messages, Icons.AutoMirrored.Outlined.Chat),
 
     // The PIN-code glyph (a dotted code box), not a push pin.
-    OTP(R.string.settings_section_otp, Icons.Outlined.Pin),
-    INBOX(R.string.settings_section_inbox, Icons.Outlined.Inbox),
-    FINANCE(R.string.settings_section_finance, Icons.Outlined.AccountBalanceWallet),
+    OTP(SettingsGroup.SMS, R.string.settings_section_otp, Icons.Outlined.Pin),
+    AUTO_FORWARD(SettingsGroup.SMS, R.string.auto_forward_title, Icons.AutoMirrored.Outlined.ForwardToInbox, subScreen = false),
+    RULES(SettingsGroup.SMS, R.string.settings_section_rules, Icons.AutoMirrored.Outlined.Rule, subScreen = false),
+    INBOX(SettingsGroup.TABS, R.string.settings_section_inbox, Icons.Outlined.Inbox),
+    FINANCE(SettingsGroup.TABS, R.string.settings_section_finance, Icons.Outlined.AccountBalanceWallet),
 
     // Alerts are bill reminders and due dates, so a calendar - not a second
     // bell, which would read as a duplicate of Notifications.
-    ALERTS(R.string.settings_section_alerts, Icons.Outlined.Event),
-    STARTUP(R.string.settings_section_startup, Icons.Outlined.Home, subScreen = false),
+    ALERTS(SettingsGroup.TABS, R.string.settings_section_alerts, Icons.Outlined.Event),
 
     // The restore-arrow glyph rather than a cloud: backups land in a local
     // SAF folder, never in a cloud.
-    BACKUP(R.string.settings_section_backup, Icons.Outlined.SettingsBackupRestore),
-    RULES(R.string.settings_section_rules, Icons.AutoMirrored.Outlined.Rule, subScreen = false),
-    AUTO_FORWARD(R.string.auto_forward_title, Icons.AutoMirrored.Outlined.ForwardToInbox, subScreen = false),
-    SIGNATURE(R.string.settings_section_signature, Icons.Outlined.Draw, subScreen = false),
-
-    // Shown as "Support": ways to help the project, paid (UPI, PayPal) and
-    // free (a GitHub star). The enum name stays DONATE because it IS the
-    // sub-screen route segment ("settings/section/DONATE") and the search /
-    // highlight target - renaming it would break every existing deep link
-    // for a label change.
-    DONATE(R.string.settings_section_support, Icons.Outlined.FavoriteBorder),
-    ABOUT(R.string.settings_section_about, Icons.Outlined.Info),
+    BACKUP(SettingsGroup.APP, R.string.settings_section_backup, Icons.Outlined.SettingsBackupRestore),
+    ABOUT(SettingsGroup.APP, R.string.settings_section_about, Icons.Outlined.Info),
     ;
 
     /** The rows this section hosts, in display order. */
@@ -98,7 +99,42 @@ enum class SettingsSection(
 enum class SettingsItem(
     val section: SettingsSection,
     @StringRes val titleRes: Int,
+    /** The section a moved row used to live in: searching for that name still finds it. */
+    @StringRes val formerSectionRes: Int? = null,
 ) {
+    THEME(SettingsSection.APPEARANCE, R.string.settings_theme),
+    DYNAMIC_COLOR(SettingsSection.APPEARANCE, R.string.settings_dynamic_color),
+    SHOW_RICH_AVATARS(SettingsSection.APPEARANCE, R.string.settings_show_rich_avatars),
+    LOGO_BACKGROUND(SettingsSection.APPEARANCE, R.string.settings_logo_background),
+
+    // Appearance (GitHub #157): in-app multiplier for bubble text, on top of
+    // Android's own font-size setting (every sp size already honours that).
+    MESSAGE_TEXT_SIZE(SettingsSection.APPEARANCE, R.string.settings_message_text_size),
+
+    // Appearance (GitHub #158): 12/24-hour clock for every time the app
+    // writes; the default follows the phone.
+    TIME_FORMAT(SettingsSection.APPEARANCE, R.string.settings_time_format),
+
+    // The tab the app opens on.
+    DEFAULT_SCREEN(SettingsSection.APPEARANCE, R.string.settings_default_screen, formerSectionRes = R.string.settings_section_startup),
+    DELIVERY_REPORTS(SettingsSection.NOTIFICATIONS, R.string.settings_delivery_reports),
+    NOTIFICATION_ACTIONS(SettingsSection.NOTIFICATIONS, R.string.settings_notification_actions),
+    TRANSACTION_NOTIFICATIONS(SettingsSection.NOTIFICATIONS, R.string.settings_transaction_notifications),
+
+    // Escape hatch to Android's own notification settings for this app -
+    // the only place per-channel sound/vibration/importance can be tuned.
+    // An ACTION row, not a preference: nothing is stored or backed up.
+    SYSTEM_NOTIFICATION_SETTINGS(SettingsSection.NOTIFICATIONS, R.string.settings_system_notifications),
+
+    // Privacy (GitHub #192). Lock app first; the two rows that tune it next
+    // (shown whether or not the lock is on, so they can be set up before
+    // switching it on); then the balance lock, moved here from Finance so
+    // every lock sits together. It keeps its own meaning: unlocking the app
+    // never reveals balances.
+    APP_LOCK(SettingsSection.PRIVACY, R.string.settings_app_lock),
+    APP_RELOCK_DELAY(SettingsSection.PRIVACY, R.string.settings_app_relock),
+    HIDE_NOTIFICATION_TEXT(SettingsSection.PRIVACY, R.string.settings_hide_notification_text),
+    SHOW_BALANCE(SettingsSection.PRIVACY, R.string.settings_show_balance),
     ARCHIVED(SettingsSection.MESSAGES, R.string.settings_archived),
     RECYCLE_BIN(SettingsSection.MESSAGES, R.string.settings_recycle_bin),
     BLOCK_LIST(SettingsSection.MESSAGES, R.string.settings_block_list),
@@ -113,6 +149,10 @@ enum class SettingsItem(
     // the block and mute lists because those two decide what this surface
     // may ever show - a blocked or muted sender is never a shortcut.
     CONVERSATION_SHORTCUTS(SettingsSection.MESSAGES, R.string.settings_conversation_shortcuts),
+
+    // The signature is part of how a message is sent, so it leads the
+    // send-behaviour rows.
+    SIGNATURE(SettingsSection.MESSAGES, R.string.settings_signature, formerSectionRes = R.string.settings_section_signature),
     STRIP_ACCENTS(SettingsSection.MESSAGES, R.string.settings_strip_accents),
 
     // Delayed sending (GitHub #40): the toggle, then the delay it gates -
@@ -158,40 +198,14 @@ enum class SettingsItem(
     // tune, and the only Messages row with a confirmation dialog and a
     // progress banner.
     SORT_AGAIN(SettingsSection.MESSAGES, R.string.settings_sort_again),
-    THEME(SettingsSection.APPEARANCE, R.string.settings_theme),
-    DYNAMIC_COLOR(SettingsSection.APPEARANCE, R.string.settings_dynamic_color),
-    SHOW_RICH_AVATARS(SettingsSection.APPEARANCE, R.string.settings_show_rich_avatars),
-    LOGO_BACKGROUND(SettingsSection.APPEARANCE, R.string.settings_logo_background),
-
-    // Appearance (GitHub #157): in-app multiplier for bubble text, on top of
-    // Android's own font-size setting (every sp size already honours that).
-    MESSAGE_TEXT_SIZE(SettingsSection.APPEARANCE, R.string.settings_message_text_size),
-
-    // Appearance (GitHub #158): 12/24-hour clock for every time the app
-    // writes; the default follows the phone.
-    TIME_FORMAT(SettingsSection.APPEARANCE, R.string.settings_time_format),
-    DELIVERY_REPORTS(SettingsSection.NOTIFICATIONS, R.string.settings_delivery_reports),
-    NOTIFICATION_ACTIONS(SettingsSection.NOTIFICATIONS, R.string.settings_notification_actions),
-    TRANSACTION_NOTIFICATIONS(SettingsSection.NOTIFICATIONS, R.string.settings_transaction_notifications),
-
-    // Escape hatch to Android's own notification settings for this app -
-    // the only place per-channel sound/vibration/importance can be tuned.
-    // An ACTION row, not a preference: nothing is stored or backed up.
-    SYSTEM_NOTIFICATION_SETTINGS(SettingsSection.NOTIFICATIONS, R.string.settings_system_notifications),
-
-    // Privacy (GitHub #192). Lock app first; the two rows that tune it next
-    // (shown whether or not the lock is on, so they can be set up before
-    // switching it on); then the balance lock, moved here from Finance so
-    // every lock sits together. It keeps its own meaning: unlocking the app
-    // never reveals balances.
-    APP_LOCK(SettingsSection.PRIVACY, R.string.settings_app_lock),
-    APP_RELOCK_DELAY(SettingsSection.PRIVACY, R.string.settings_app_relock),
-    HIDE_NOTIFICATION_TEXT(SettingsSection.PRIVACY, R.string.settings_hide_notification_text),
-    SHOW_BALANCE(SettingsSection.PRIVACY, R.string.settings_show_balance),
     OTP_AUTO_COPY(SettingsSection.OTP, R.string.settings_otp_auto_copy),
     OTP_AUTO_DELETE(SettingsSection.OTP, R.string.settings_otp_auto_delete),
     OTP_SIZE(SettingsSection.OTP, R.string.settings_otp_size),
     CLEAR_OTP(SettingsSection.OTP, R.string.settings_clear_otp),
+
+    // Copies of chosen incoming SMS to other numbers; opens its own screen.
+    AUTO_FORWARD(SettingsSection.AUTO_FORWARD, R.string.auto_forward_title),
+    MANAGE_RULES(SettingsSection.RULES, R.string.settings_manage_rules),
     SHOW_INBOX_TAB(SettingsSection.INBOX, R.string.settings_show_inbox_tab),
     INBOX_PILL_ORDER(SettingsSection.INBOX, R.string.settings_pill_order),
 
@@ -222,34 +236,30 @@ enum class SettingsItem(
     SHOW_ALERTS_TAB(SettingsSection.ALERTS, R.string.settings_show_alerts_tab),
     ALERTS_PILL_ORDER(SettingsSection.ALERTS, R.string.settings_pill_order),
     ALERTS_VISIBLE_PILLS(SettingsSection.ALERTS, R.string.settings_inbox_visible_pills),
-    DEFAULT_SCREEN(SettingsSection.STARTUP, R.string.settings_default_screen),
     BACKUP_NOW(SettingsSection.BACKUP, R.string.settings_backup_now),
     RESTORE(SettingsSection.BACKUP, R.string.settings_restore),
     BACKUP_SETTINGS(SettingsSection.BACKUP, R.string.settings_backup_settings),
     RESTORE_SETTINGS(SettingsSection.BACKUP, R.string.settings_restore_settings),
     BACKUP_FREQUENCY(SettingsSection.BACKUP, R.string.settings_backup_frequency),
     BACKUP_LOCATION(SettingsSection.BACKUP, R.string.settings_backup_location),
-    MANAGE_RULES(SettingsSection.RULES, R.string.settings_manage_rules),
-
-    // Copies of chosen incoming SMS to other numbers; opens its own screen.
-    AUTO_FORWARD(SettingsSection.AUTO_FORWARD, R.string.auto_forward_title),
-    SIGNATURE(SettingsSection.SIGNATURE, R.string.settings_signature),
-    UPI(SettingsSection.DONATE, R.string.settings_donate_upi),
-
-    // Rendered only while PAYPAL_DONATION_ENABLED is true (see
-    // visibleSettingsItems); the row, its strings and its URL stay so that
-    // bringing it back is a one-line flip.
-    PAYPAL(SettingsSection.DONATE, R.string.settings_donate_paypal),
-
-    // The no-cost way to help: opens the repository (the same URL as About's
-    // Source code row) so the user can star it.
-    STAR_ON_GITHUB(SettingsSection.DONATE, R.string.settings_star_on_github),
     VERSION(SettingsSection.ABOUT, R.string.settings_version),
     SOURCE_CODE(SettingsSection.ABOUT, R.string.settings_source_code),
 
     // In-app diagnostic log report (preview + share); an action row that
     // opens its own screen, nothing stored, nothing to back up.
     SHARE_LOGS(SettingsSection.ABOUT, R.string.settings_share_logs),
+
+    // Ways to help the project, paid and free (once a "Support" section).
+    UPI(SettingsSection.ABOUT, R.string.settings_donate_upi, formerSectionRes = R.string.settings_section_support),
+
+    // Rendered only while PAYPAL_DONATION_ENABLED is true (see
+    // visibleSettingsItems); the row, its strings and its URL stay so that
+    // bringing it back is a one-line flip.
+    PAYPAL(SettingsSection.ABOUT, R.string.settings_donate_paypal, formerSectionRes = R.string.settings_section_support),
+
+    // The no-cost way to help: opens the repository (the same URL as About's
+    // Source code row) so the user can star it.
+    STAR_ON_GITHUB(SettingsSection.ABOUT, R.string.settings_star_on_github, formerSectionRes = R.string.settings_section_support),
 
     // Formerly trailing standalone rows; they are about the app, so they
     // live on the About sub-screen below Version and Source code.
@@ -265,6 +275,10 @@ enum class SettingsItem(
      */
     val nested: Boolean
         get() = section.subScreen
+
+    /** The section names a search finds this row by. */
+    val searchSectionTitles: List<Int>
+        get() = listOfNotNull(section.titleRes, formerSectionRes)
 }
 
 /**
@@ -313,7 +327,7 @@ fun visibleSettingsItems(
 
             SettingsSection.ALERTS -> visibility.sections.alerts || item == SettingsItem.SHOW_ALERTS_TAB
 
-            SettingsSection.DONATE -> item != SettingsItem.PAYPAL || paypalEnabled
+            SettingsSection.ABOUT -> item != SettingsItem.PAYPAL || paypalEnabled
 
             // Show balance is about the Finance tab's balances: it moved to
             // Privacy (#192) but still goes with that tab.

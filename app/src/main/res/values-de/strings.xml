@@ -193,6 +193,10 @@
     <string name="search_min_length_hint">Geben Sie mindestens %1$d Zeichen ein, um zu suchen</string>
     <string name="search_sender_match">Absender-Treffer · %1$s</string>
     <string name="archived_title">Archiviert</string>
+    <string name="settings_group_general">Allgemein</string>
+    <string name="settings_group_sms">SMS</string>
+    <string name="settings_group_tabs">Tabs</string>
+    <string name="settings_group_app">App</string>
     <string name="settings_section_messages">Nachrichten</string>
     <string name="settings_archived">Archivierte Nachrichten</string>
     <string name="settings_archived_summary_on">Oben im Posteingang nach unten ziehen, um archivierte Unterhaltungen anzuzeigen. Zum Öffnen tippen.</string>

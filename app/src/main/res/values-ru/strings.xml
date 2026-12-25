@@ -197,6 +197,10 @@
     <string name="search_min_length_hint">Введите не менее %1$d символов для поиска</string>
     <string name="search_sender_match">Совпадение отправителя · %1$s</string>
     <string name="archived_title">Архив</string>
+    <string name="settings_group_general">Общие</string>
+    <string name="settings_group_sms">SMS</string>
+    <string name="settings_group_tabs">Вкладки</string>
+    <string name="settings_group_app">Приложение</string>
     <string name="settings_section_messages">Сообщения</string>
     <string name="settings_archived">Архивные сообщения</string>
     <string name="settings_archived_summary_on">Потяните вниз в верхней части входящих, чтобы показать архивные переписки. Нажмите, чтобы открыть.</string>

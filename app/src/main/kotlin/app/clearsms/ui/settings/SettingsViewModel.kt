@@ -10,6 +10,7 @@ import app.clearsms.data.backup.BackupManager
 import app.clearsms.data.backup.RestoreResult
 import app.clearsms.data.backup.SettingsBackupManager
 import app.clearsms.data.backup.SettingsRestoreResult
+import app.clearsms.data.forward.ForwardRuleStore
 import app.clearsms.data.prefs.SettingsRepository
 import app.clearsms.data.repository.MessageRepository
 import app.clearsms.data.repository.SenderBlocker
@@ -238,6 +239,7 @@ class SettingsViewModel
         private val contactSuggestions: ContactSuggestions,
         private val backupManager: BackupManager,
         private val settingsBackupManager: SettingsBackupManager,
+        forwardRules: ForwardRuleStore,
         private val workManager: WorkManager,
         private val balanceVisibility: BalanceVisibility,
         private val reminderAlarmScheduler: ReminderAlarmScheduler,
@@ -549,6 +551,12 @@ class SettingsViewModel
                 balanceVisibility.conceal()
                 settings.setShowBalance(value)
             }
+
+        /** How many auto-forwards are switched on, for the main settings list. */
+        val activeForwards: StateFlow<Int> =
+            forwardRules.rules
+                .map { rules -> rules.count { it.enabled } }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
         /** The Privacy rows' state, read on its own so the main state's combine stays as it is. */
         val privacy: StateFlow<PrivacySettings> =

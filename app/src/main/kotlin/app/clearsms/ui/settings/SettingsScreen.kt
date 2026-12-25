@@ -71,7 +71,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -173,6 +172,8 @@ internal class SettingsRowEntry(
     val title: String,
     val summary: String,
     val item: SettingsItem? = null,
+    /** What a tap on a plain row does; null for rows with a control of their own. */
+    val onClick: (() -> Unit)? = null,
     val content: @Composable (leadingIcon: ImageVector?) -> Unit,
 )
 
@@ -192,9 +193,9 @@ class SettingsNavigation(
 )
 
 /**
- * Settings root: one entry per section (see [settingsTopLevelEntries]) - a
- * sub-screen opener listing the rows it holds, or the section's single row
- * rendered in place - searchable from the top bar across EVERY row,
+ * Settings root: one short entry per section under group headings (see
+ * [settingsTopLevelEntries]), opening the section's sub-screen or, for a
+ * direct entry, what its single row opens - searchable from the top bar across EVERY row,
  * including those inside sub-screens. A nested search hit navigates to its
  * sub-screen with the row highlighted, via [onOpenSection].
  */
@@ -220,6 +221,9 @@ fun SettingsScreen(
     LaunchedEffect(searchActive) {
         if (searchActive) searchFocus.requestFocus()
     }
+
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val activeForwards by viewModel.activeForwards.collectAsStateWithLifecycle()
 
     SettingsRowsHost(viewModel = viewModel, navigation = navigation) { rows, busy, snackbarHostState ->
         Scaffold(
@@ -287,37 +291,28 @@ fun SettingsScreen(
         ) { padding ->
             val effectiveQuery = if (searchActive) query else ""
             if (effectiveQuery.isBlank()) {
-                // The section list. A sub-screen entry's summary names the rows
-                // it holds, so what lives behind it is visible without a tap.
-                // Every entry leads with its section's catalog icon (see
-                // SettingsSection.icon) - a direct row reuses the very control
-                // the search renders, only decorated here.
+                // The section list, kept short enough to scan: an icon, a name
+                // and, only where there is one, the current state. What an
+                // entry holds is not listed here; the search finds it.
                 val entries =
                     settingsTopLevelEntries().map { entry ->
-                        when (entry) {
-                            is SettingsTopLevelEntry.Direct -> {
-                                rows.first { it.item == entry.item }
+                        val direct = (entry as? SettingsTopLevelEntry.Direct)?.item
+                        val title = stringResource(direct?.titleRes ?: entry.section.titleRes)
+                        val status = sectionStatus(entry.section, state, activeForwards)
+                        val onClick =
+                            if (direct == null) {
+                                { onOpenSection(entry.section, null) }
+                            } else {
+                                checkNotNull(rows.first { it.item == direct }.onClick) { "$direct has no tap action" }
                             }
-
-                            is SettingsTopLevelEntry.SubScreen -> {
-                                val sectionTitle = stringResource(entry.section.titleRes)
-                                val heldRows = rows.filter { it.section == entry.section }.joinToString { it.title }
-                                SettingsRowEntry(entry.section, sectionTitle, heldRows) { leadingIcon ->
-                                    SettingRow(
-                                        title = sectionTitle,
-                                        subtitle = heldRows,
-                                        singleLineSubtitle = true,
-                                        onClick = { onOpenSection(entry.section, null) },
-                                        leadingIcon = leadingIcon,
-                                    )
-                                }
-                            }
+                        SettingsRowEntry(entry.section, title, status.orEmpty(), direct) { leadingIcon ->
+                            SettingRow(title = title, subtitle = status, onClick = onClick, leadingIcon = leadingIcon)
                         }
                     }
                 SettingsRowList(
                     rows = entries,
                     busy = busy,
-                    showHeaders = false,
+                    header = { it.section.group.titleRes },
                     leadingIcon = { it.section.icon },
                     // A nested target flashes its section's entry: the row
                     // itself is on the sub-screen a deep link pushes next.
@@ -362,7 +357,7 @@ fun SettingsScreen(
                     SettingsRowList(
                         rows = results,
                         busy = busy,
-                        showHeaders = true,
+                        header = { it.section.titleRes },
                         leadingIcon = { null },
                         isHighlightTarget = { false },
                         highlightKey = null,
@@ -407,7 +402,7 @@ fun SettingsSectionScreen(
             SettingsRowList(
                 rows = rows.filter { it.section == section },
                 busy = busy,
-                showHeaders = false,
+                header = { null },
                 // Sub-screen rows stay plain: only the root screen carries icons.
                 leadingIcon = { null },
                 isHighlightTarget = { row -> highlight != null && row.item == highlight },
@@ -428,9 +423,23 @@ internal fun searchSettingsRows(
     rows: List<SettingsRowEntry>,
     query: String,
 ): List<SettingsRowEntry> {
-    val sectionTitles = SettingsSection.entries.associateWith { stringResource(it.titleRes) }
-    return filterSettingsRows(rows, query, { it.title }) { "${sectionTitles.getValue(it.section)} ${it.summary}" }
+    val sectionTitles = SettingsItem.entries.associateWith { item -> item.searchSectionTitles.map { stringResource(it) }.joinToString(" ") }
+    return filterSettingsRows(rows, query, { it.title }) { "${sectionTitles[it.item].orEmpty()} ${it.summary}" }
 }
+
+/** The one thing worth knowing about a section before opening it, or null. */
+@Composable
+private fun sectionStatus(
+    section: SettingsSection,
+    state: SettingsUiState,
+    activeForwards: Int,
+): String? =
+    when (section) {
+        SettingsSection.APPEARANCE -> themeLabel(state.theme)
+        SettingsSection.BACKUP -> backupFrequencyLabel(state.backupFrequency)
+        SettingsSection.AUTO_FORWARD -> if (activeForwards > 0) stringResource(R.string.auto_forward_active, activeForwards) else null
+        else -> null
+    }
 
 /**
  * Everything both settings screens share below the top bar: the ViewModel
@@ -1200,7 +1209,8 @@ private fun SettingsRowsHost(
 private fun SettingsRowList(
     rows: List<SettingsRowEntry>,
     busy: Boolean,
-    showHeaders: Boolean,
+    /** The heading a row belongs under, drawn when it changes; null for none. */
+    header: (SettingsRowEntry) -> Int?,
     /**
      * The decorative leading icon to render for a row, or null for none. The
      * root screen answers with the section's catalog icon; a sub-screen and
@@ -1229,12 +1239,11 @@ private fun SettingsRowList(
         if (busy) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
-        var lastSection: SettingsSection? = null
+        var lastHeader: Int? = null
         rows.forEach { row ->
-            if (showHeaders && row.section != lastSection) {
-                lastSection = row.section
-                SectionHeader(stringResource(row.section.titleRes))
-            }
+            val rowHeader = header(row)
+            if (rowHeader != null && rowHeader != lastHeader) SectionHeader(stringResource(rowHeader))
+            lastHeader = rowHeader
             val icon = leadingIcon(row)
             if (isHighlightTarget(row)) {
                 HighlightedRow(
@@ -1279,15 +1288,12 @@ private fun settingsRowEntries(
     onDirectCall: (Boolean) -> Unit,
     onAppLock: (Boolean) -> Unit,
 ): List<SettingsRowEntry> {
-    // Both helpers forward the surface's leading icon, so a direct-entry
-    // row (Default screen, Manage rules, Signature) shows its section icon
-    // on the root screen and stays plain in the search results.
     fun row(
         section: SettingsSection,
         title: String,
         summary: String,
         onClick: () -> Unit,
-    ) = SettingsRowEntry(section, title, summary) { leadingIcon ->
+    ) = SettingsRowEntry(section, title, summary, onClick = onClick) { leadingIcon ->
         SettingRow(title = title, subtitle = summary, onClick = onClick, leadingIcon = leadingIcon)
     }
 
@@ -2020,7 +2026,7 @@ private fun settingsRowEntries(
                     row(section, title, stringResource(R.string.settings_licenses_summary), onLicenses)
                 }
             }
-        SettingsRowEntry(entry.section, entry.title, entry.summary, item, content = entry.content)
+        SettingsRowEntry(entry.section, entry.title, entry.summary, item, entry.onClick, entry.content)
     }
 }
 
@@ -2135,25 +2141,24 @@ private fun clearOtpRangeLabel(range: ClearOtpRange): String =
 @Composable
 private fun SettingRow(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     onClick: () -> Unit,
-    /** Sub-screen entries list the rows they hold: one ellipsised line, not a paragraph. */
-    singleLineSubtitle: Boolean = false,
     leadingIcon: ImageVector? = null,
 ) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = leadingIcon?.let { { DecorativeRowIcon(it) } },
         headlineContent = { Text(title) },
-        supportingContent = {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (singleLineSubtitle) 1 else Int.MAX_VALUE,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
+        supportingContent =
+            subtitle?.let {
+                {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
     )
 }
 
