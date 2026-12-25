@@ -14,6 +14,10 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE messageId = :messageId ORDER BY id ASC")
     suspend fun forMessage(messageId: Long): List<AttachmentEntity>
 
+    /** Ids of every message that has stored attachments. */
+    @Query("SELECT DISTINCT messageId FROM attachments")
+    suspend fun messageIds(): List<Long>
+
     /**
      * Every attachment of the thread's live messages, for the conversation
      * screen to key by message id. Threads carry few attachments, so one

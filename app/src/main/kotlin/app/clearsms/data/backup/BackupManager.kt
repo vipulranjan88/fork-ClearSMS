@@ -1,14 +1,28 @@
 package app.clearsms.data.backup
 
 import androidx.room.withTransaction
+import app.clearsms.data.db.AccountEntity
+import app.clearsms.data.db.CashEntryEntity
 import app.clearsms.data.db.ClearSmsDatabase
+import app.clearsms.data.db.DeliveryStatus
+import app.clearsms.data.db.MessageEntity
+import app.clearsms.data.db.ReminderEntity
+import app.clearsms.data.db.RuleEntity
+import app.clearsms.data.db.ThreadPinEntity
 import app.clearsms.data.db.ThreadRekeyer
+import app.clearsms.data.db.TransactionEntity
+import app.clearsms.data.repository.SenderNormalizer
+import app.clearsms.data.repository.SqliteChunker
 import app.clearsms.data.rules.RuleSources
 import app.clearsms.data.rules.RulesRevision
 import app.clearsms.diagnostics.Diag
 import app.clearsms.diagnostics.DiagField.Companion.count
 import app.clearsms.diagnostics.DiagField.Companion.flag
 import app.clearsms.domain.model.Category
+import app.clearsms.sms.ProviderSmsSource
+import app.clearsms.work.RestoreAlarms
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
@@ -40,6 +54,14 @@ class BackupManager(
     private val json: Json,
     /** Bumped after a restore replaces the user rules; see [RulesRevision]. */
     private val rulesRevision: RulesRevision = RulesRevision(),
+    /** Where restored messages find their system provider rows again. */
+    private val providerSms: ProviderSmsSource = ProviderSmsSource {},
+    /** SIMs a restored message can be sent with; empty when unknown. */
+    private val activeSubscriptionIds: () -> Set<Int> = { emptySet() },
+    /** Removes the attachment files of a message the restore replaced. */
+    private val deleteAttachmentFiles: (messageId: Long) -> Unit = {},
+    /** Alarms keyed by row ids, which a restore reassigns. */
+    private val alarms: RestoreAlarms? = null,
 ) {
     /**
      * Serializes all tables to [output] as JSON. The stream is not closed.
@@ -98,7 +120,10 @@ class BackupManager(
      * - delete + insert run in one transaction, so a mid-restore failure
      *   rolls back to the pre-restore state;
      * - bundled/community rules are never replaced from the file; restored
-     *   rules are forced to user source with namespaced ids.
+     *   rules are forced to user source with namespaced ids;
+     * - messages this device also has in its system provider are linked to
+     *   those rows inside the same transaction, so the history import can
+     *   never store them a second time ([RestoreRelinker]).
      *
      * @throws IllegalArgumentException when the stream is not a valid backup
      * or was created by a newer app version.
@@ -126,14 +151,29 @@ class BackupManager(
         // Map everything up front - validation failures happen with the
         // database untouched.
         val issues = RestoreIssues()
-        val messages = document.messages.map { it.toEntity(issues) }
+        val now = System.currentTimeMillis()
+        val simIds = activeSubscriptionIds()
+        val fileMessages =
+            document.messages.map { it.toEntity(issues, now) }.map { message ->
+                val stillToSend = message.deliveryStatus == DeliveryStatus.SCHEDULED || message.deliveryStatus == DeliveryStatus.FAILED
+                // A SIM this phone does not have would only fail the send.
+                if (stillToSend && simIds.isNotEmpty() && message.subscriptionId !in simIds) {
+                    message.copy(subscriptionId = null)
+                } else {
+                    message
+                }
+            }
         val accounts = document.accounts.map { it.toEntity(issues) }
-        val transactions = document.transactions.mapNotNull { it.toEntityOrNull(issues) }
+        val accountIds = accounts.mapTo(HashSet()) { it.id }
+        val fileTransactions =
+            document.transactions
+                .mapNotNull { it.toEntityOrNull(issues) }
+                .map { if (it.accountId in accountIds) it else it.copy(accountId = null) }
         val rules =
             document.rules
                 .filter { it.source == RuleSources.USER }
                 .map { it.toUserEntity() }
-        val reminders = document.reminders.map { it.toEntity(issues) }
+        val fileReminders = document.reminders.map { it.toEntity(issues) }
         val pins = document.pins.map { it.toEntity() }
         val cashBackup = document.cashEntries
         val cashEntries =
@@ -149,37 +189,17 @@ class BackupManager(
                     unique
                 }
 
-        database.withTransaction {
-            database.messageDao().deleteAll()
-            database.accountDao().deleteAll()
-            database.transactionDao().deleteAll()
-            // Bundled/community rules stay: only the user's own rules are replaced.
-            database.ruleDao().deleteBySource(RuleSources.USER)
-            database.reminderDao().deleteAll()
-            database.threadPinDao().deleteAll()
-            if (cashBackup != null) {
-                database.cashEntryDao().deleteAll()
-            }
+        val linkedMessages = RestoreRelinker.linkToProvider(fileMessages, providerSms)
 
-            database.messageDao().insertAll(messages)
-            database.accountDao().insertAll(accounts)
-            database.transactionDao().insertAll(transactions)
-            database.ruleDao().insertAll(rules)
-            database.reminderDao().insertAll(reminders)
-            // Pins are keyed by normalized sender, so they reattach to
-            // whatever thread ids the restored messages carry.
-            database.threadPinDao().upsertAll(pins)
-            if (cashBackup != null) {
-                database.cashEntryDao().insertAll(cashEntries)
+        val orphanedAttachments =
+            try {
+                alarms?.cancelAll()
+                replaceContents(linkedMessages, accounts, fileTransactions, rules, fileReminders, pins, cashEntries, cashBackup != null)
+            } finally {
+                // Also after a failure: the rows are the old ones again then.
+                withContext(NonCancellable) { alarms?.armAll() }
             }
-            // The file carries the keys and thread ids of the app that WROTE
-            // it - possibly the pre-#42 ten-digit key that split one person
-            // into two threads. Re-key under the current rules so a restore
-            // never brings the split back; pins follow their rows. Provider
-            // thread ids are device-local and not in the file, so this runs
-            // on sender keys alone.
-            ThreadRekeyer.rekey(database.openHelper.writableDatabase)
-        }
+        orphanedAttachments.forEach(deleteAttachmentFiles)
         // The user rules were replaced: the classifier's cached snapshot must
         // not classify the next message with the pre-restore set.
         rulesRevision.bump()
@@ -187,23 +207,100 @@ class BackupManager(
             TAG,
             "backup restored",
             count("formatVersion", document.formatVersion),
-            count("messages", messages.size),
-            count("transactions", transactions.size),
+            count("messages", linkedMessages.size),
+            count("linked", linkedMessages.count { it.systemSmsId != null }),
+            count("transactions", fileTransactions.size),
             count("rules", rules.size),
             count("defaulted", issues.defaultedValues),
             count("skipped", issues.skippedRows),
         )
         return RestoreResult(
-            messages = messages.size,
+            messages = linkedMessages.size,
             accounts = accounts.size,
-            transactions = transactions.size,
+            transactions = fileTransactions.size,
             rules = rules.size,
-            reminders = reminders.size,
+            reminders = fileReminders.size,
             cashEntries = cashEntries.size,
             defaultedValues = issues.defaultedValues,
             skippedRows = issues.skippedRows,
         )
     }
+
+    /**
+     * Swaps the stored rows for the restored ones in one transaction. Returns
+     * the message ids whose attachments did not survive, for the caller to
+     * delete the files of once the transaction has committed.
+     */
+    private suspend fun replaceContents(
+        linkedMessages: List<MessageEntity>,
+        accounts: List<AccountEntity>,
+        fileTransactions: List<TransactionEntity>,
+        rules: List<RuleEntity>,
+        fileReminders: List<ReminderEntity>,
+        pins: List<ThreadPinEntity>,
+        cashEntries: List<CashEntryEntity>,
+        replaceCash: Boolean,
+    ): Set<Long> =
+        database.withTransaction {
+            val adopted =
+                RestoreRelinker.adoptMms(
+                    linkedMessages,
+                    storedMms = database.messageDao().mmsWithDeviceData(),
+                    withAttachments = database.attachmentDao().messageIds().toHashSet(),
+                    maxStoredId = database.messageDao().highestRowId() ?: 0L,
+                )
+            val transactions = fileTransactions.map { it.copy(rawSmsId = adopted.newIds[it.rawSmsId] ?: it.rawSmsId) }
+            val reminders = fileReminders.map { it.copy(rawSmsId = adopted.newIds[it.rawSmsId] ?: it.rawSmsId) }
+            // Drafts are not in the file. They belong to a thread id, which
+            // may mean another conversation afterwards - so remember whose
+            // they are.
+            val drafts = database.draftDao().getAll()
+            val sendersOfThread = drafts.associate { it.threadId to database.messageDao().sendersInThread(it.threadId) }
+
+            database.messageDao().deleteAll()
+            database.accountDao().deleteAll()
+            database.transactionDao().deleteAll()
+            // Bundled/community rules stay: only the user's own rules are replaced.
+            database.ruleDao().deleteBySource(RuleSources.USER)
+            database.reminderDao().deleteAll()
+            database.threadPinDao().deleteAll()
+            database.draftDao().deleteAll()
+            SqliteChunker.chunk(adopted.orphanedAttachments.toList()).forEach {
+                database.attachmentDao().deleteForMessages(it)
+            }
+            if (replaceCash) {
+                database.cashEntryDao().deleteAll()
+            }
+
+            database.messageDao().insertAll(adopted.messages)
+            database.accountDao().insertAll(accounts)
+            database.transactionDao().insertAll(transactions)
+            database.ruleDao().insertAll(rules)
+            database.reminderDao().insertAll(reminders)
+            // Pins are keyed by normalized sender, so they reattach to
+            // whatever thread ids the restored messages carry.
+            database.threadPinDao().upsertAll(pins)
+            if (replaceCash) {
+                database.cashEntryDao().insertAll(cashEntries)
+            }
+            // The file carries the keys and thread ids of the app that WROTE
+            // it - possibly the pre-#42 ten-digit key that split one person
+            // into two threads. Re-key under the current rules so a restore
+            // never brings the split back; pins follow their rows. Provider
+            // thread ids are device-local and not in the file; rows that were
+            // linked to the provider above carry this device's.
+            ThreadRekeyer.rekey(database.openHelper.writableDatabase)
+            // Oldest first, so the newest draft wins a merged thread.
+            for (draft in drafts.sortedBy { it.updatedAt }) {
+                val threadId =
+                    sendersOfThread
+                        .getValue(draft.threadId)
+                        .mapTo(LinkedHashSet()) { SenderNormalizer.normalize(it) }
+                        .firstNotNullOfOrNull { database.messageDao().threadIdFor(it) } ?: continue
+                database.draftDao().upsert(draft.copy(threadId = threadId))
+            }
+            adopted.orphanedAttachments
+        }
 
     private companion object {
         const val TAG = "Backup"

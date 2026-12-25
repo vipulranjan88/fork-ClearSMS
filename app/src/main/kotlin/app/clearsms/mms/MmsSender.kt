@@ -137,6 +137,14 @@ class MmsSender
                         // prefix; the wire name is the human part.
                         MmsPart(row.mimeType, row.fileName.substringAfter('-'), file.readBytes())
                     }
+                if (message.attachmentKinds != null && rows.isEmpty()) {
+                    // A message restored from a backup, which does not hold
+                    // the attachments: sending what is left would deliver an MMS
+                    // without its picture, or an empty one.
+                    Diag.w(TAG, "resend refused, attachments not restored", null, id("message", messageId))
+                    messageDao.markFailed(messageId, SendFailureReason.DISPATCH_FAILED.name)
+                    return@withContext
+                }
                 if (parts.size != rows.size) {
                     // The retry goes out with fewer attachments than the
                     // bubble shows - worth knowing when a user reports it.

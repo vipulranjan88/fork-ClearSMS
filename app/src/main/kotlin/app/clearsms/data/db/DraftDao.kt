@@ -13,6 +13,12 @@ interface DraftDao {
     @Query("SELECT * FROM drafts WHERE threadId = :threadId")
     suspend fun forThread(threadId: Long): DraftEntity?
 
+    @Query("SELECT * FROM drafts")
+    suspend fun getAll(): List<DraftEntity>
+
+    @Query("DELETE FROM drafts")
+    suspend fun deleteAll()
+
     @Query("DELETE FROM drafts WHERE threadId = :threadId")
     suspend fun delete(threadId: Long)
 }

@@ -339,6 +339,29 @@ class MessageRepositoryImpl(
         }
     }
 
+    /**
+     * Links rows of [page] to messages that are already stored without a
+     * provider id (a backup restored before this device's history was
+     * imported) instead of storing them again. Returns the rows it linked.
+     * Their finance rows came with the backup, so nothing is derived.
+     */
+    private suspend fun linkRestoredMessages(page: List<ImportedSmsRow>): Set<ImportedSmsRow> {
+        val unlinked = messageDao.unlinkedAt(page.map { it.timestampMs }.distinct()).groupByTo(HashMap()) { it.timestamp }
+        if (unlinked.isEmpty()) return emptySet()
+        val known = messageDao.bySystemSmsIds(page.map { it.systemSmsId }).mapNotNullTo(HashSet()) { it.systemSmsId }
+        return page
+            .filterTo(LinkedHashSet()) { row ->
+                if (row.systemSmsId in known) return@filterTo false
+                val candidates = unlinked[row.timestampMs] ?: return@filterTo false
+                val stored =
+                    ProviderRowMatcher.findSms(candidates, row.sender, row.body, isOutgoing = row.enriched == null)
+                        ?: return@filterTo false
+                candidates -= stored
+                messageDao.update(stored.linkedTo(row.toProviderSms()))
+                true
+            }
+    }
+
     /** Forwards provider ids to the platform deleter in bounded chunks. */
     private fun deleteFromProvider(systemIds: List<Long>) {
         val deleter = systemSmsDeleter ?: return
@@ -808,6 +831,19 @@ class MessageRepositoryImpl(
         val blocked = isSenderBlocked(address)
         val stored =
             database.withTransaction {
+                val restored =
+                    ProviderRowMatcher.find(messageDao.unlinkedAt(listOf(timestampMs)), address, body, isOutgoing)
+                if (restored != null && messageDao.countBySystemMmsId(systemMmsId) == 0) {
+                    return@withTransaction linkRestoredMms(
+                        restored,
+                        systemMmsId,
+                        isOutgoing,
+                        providerThreadId,
+                        subscriptionId,
+                        recipients,
+                        attachments,
+                    )
+                }
                 // A group MMS is attributed to one party (its sender, or for
                 // a sent row its first recipient) and must never anchor a
                 // thread, same rule as completeMmsDownload.
@@ -876,11 +912,48 @@ class MessageRepositoryImpl(
                 if (!blocked && enriched != null) persistDerived(id, timestampMs, enriched)
                 row
             }
-        if (stored != null && blocked && !recycleBinEnabled()) {
+        if (stored != null && stored.deletedAt != null && !recycleBinEnabled()) {
             deleteMessages(listOf(stored.id))
             return null
         }
         return stored
+    }
+
+    /**
+     * The MMS counterpart of [linkRestoredMessages]: [restored] came from a
+     * backup, which holds an MMS's text but not its pictures. The provider
+     * has them, so the row gets them back along with its provider id.
+     * Returns the row when its files still have to be written, else null.
+     */
+    private suspend fun linkRestoredMms(
+        restored: MessageEntity,
+        systemMmsId: Long,
+        isOutgoing: Boolean,
+        providerThreadId: Long?,
+        subscriptionId: Int?,
+        recipients: List<String>,
+        attachments: List<MmsAttachmentDraft>,
+    ): MessageEntity? {
+        val linked =
+            restored.copy(
+                systemMmsId = systemMmsId,
+                isOutgoing = isOutgoing,
+                deliveryStatus = if (isOutgoing) restored.deliveryStatus ?: DeliveryStatus.SENT else null,
+                isRead = restored.isRead || isOutgoing,
+                subscriptionId = subscriptionId ?: restored.subscriptionId,
+                providerThreadId = ThreadIdentity.anchorFor(restored.sender, providerThreadId, recipients.size),
+                mmsStatus = MmsStatus.DOWNLOADED,
+                mmsRecipients = encodeRecipients(recipients),
+                attachmentKinds = attachmentKinds(attachments),
+            )
+        messageDao.update(linked)
+        if (attachments.isEmpty() || attachmentDao.forMessage(restored.id).isNotEmpty()) return null
+        attachmentDao.insertAll(
+            attachments.map {
+                AttachmentEntity(messageId = restored.id, mimeType = it.mimeType, fileName = it.fileName, sizeBytes = it.sizeBytes)
+            },
+        )
+        return linked
     }
 
     override suspend fun markMmsPendingForRetry(messageId: Long): MessageEntity? {
@@ -1264,8 +1337,8 @@ class MessageRepositoryImpl(
      *
      * @return the messages actually inserted, with their Room ids.
      */
-    internal suspend fun persistImportedPage(page: List<ImportedSmsRow>): List<MessageEntity> {
-        if (page.isEmpty()) return emptyList()
+    internal suspend fun persistImportedPage(rows: List<ImportedSmsRow>): List<MessageEntity> {
+        if (rows.isEmpty()) return emptyList()
         // Keyword- and sender-blocked rows follow the same delete semantics
         // as the live path: bin ON -> inserted born-deleted (resting in the
         // bin, no derived rows); bin OFF -> not inserted at all. Their
@@ -1279,6 +1352,13 @@ class MessageRepositoryImpl(
         val binnedIds = mutableListOf<Long>()
         val inserted =
             database.withTransaction {
+                // Release stale claims on REUSED provider ids before inserting:
+                // a row whose provider copy was deleted may still hold an id
+                // the provider has since handed to one of these messages, and
+                // insertAllIgnore would silently skip the newcomer (a
+                // permanently missing message in a catch-up import).
+                releaseReusedSystemIds(rows)
+                val page = rows - linkRestoredMessages(rows)
                 var maxThreadId = messageDao.maxThreadId() ?: 0L
                 // Per-page identity caches: rows of one page are not visible
                 // to each other's lookups until the transaction commits, so a
@@ -1351,12 +1431,6 @@ class MessageRepositoryImpl(
                             )
                         }
                     }
-                // Release stale claims on REUSED provider ids before inserting:
-                // a row whose provider copy was deleted may still hold an id
-                // the provider has since handed to one of these messages, and
-                // insertAllIgnore would silently skip the newcomer (a
-                // permanently missing message in a catch-up import).
-                releaseReusedSystemIds(page)
                 val toInsert =
                     entities.map { entity ->
                         if (entity.deletedAt != null && !binEnabled) {
@@ -2480,7 +2554,24 @@ internal data class ImportedSmsRow(
      * provider omitted the column.
      */
     val providerThreadId: Long? = null,
-)
+) {
+    fun toProviderSms() =
+        ProviderSms(
+            id = systemSmsId,
+            address = sender,
+            body = body,
+            timestampMs = timestampMs,
+            outgoingStatus =
+                when {
+                    enriched != null -> null
+                    delivered -> DeliveryStatus.DELIVERED
+                    else -> DeliveryStatus.SENT
+                },
+            subscriptionId = subscriptionId,
+            dateSentMs = dateSentMs,
+            providerThreadId = providerThreadId,
+        )
+}
 
 /** Page source that is always empty - the unsearchable-query fallback. */
 private class EmptyPagingSource : PagingSource<Int, MessageEntity>() {
