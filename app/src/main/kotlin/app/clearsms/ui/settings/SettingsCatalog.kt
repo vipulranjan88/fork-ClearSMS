@@ -30,6 +30,16 @@ enum class SettingsGroup(
     APP(R.string.settings_group_app),
 }
 
+/** The headings inside the Messages sub-screen, in display order. */
+enum class SettingsHeading(
+    @StringRes val titleRes: Int,
+) {
+    ARCHIVE_BLOCKING(R.string.settings_heading_archive_blocking),
+    SENDING(R.string.settings_heading_sending),
+    CONVERSATIONS(R.string.settings_heading_conversations),
+    MAINTENANCE(R.string.settings_heading_maintenance),
+}
+
 /**
  * Settings sections in display order - enum declaration order IS the order
  * of the top-level Settings screen, so tests can assert the layout without
@@ -101,6 +111,8 @@ enum class SettingsItem(
     @StringRes val titleRes: Int,
     /** The section a moved row used to live in: searching for that name still finds it. */
     @StringRes val formerSectionRes: Int? = null,
+    /** The heading above the row on its sub-screen; only long screens have them. */
+    val heading: SettingsHeading? = null,
 ) {
     THEME(SettingsSection.APPEARANCE, R.string.settings_theme),
     DYNAMIC_COLOR(SettingsSection.APPEARANCE, R.string.settings_dynamic_color),
@@ -135,37 +147,41 @@ enum class SettingsItem(
     APP_RELOCK_DELAY(SettingsSection.PRIVACY, R.string.settings_app_relock),
     HIDE_NOTIFICATION_TEXT(SettingsSection.PRIVACY, R.string.settings_hide_notification_text),
     SHOW_BALANCE(SettingsSection.PRIVACY, R.string.settings_show_balance),
-    ARCHIVED(SettingsSection.MESSAGES, R.string.settings_archived),
-    RECYCLE_BIN(SettingsSection.MESSAGES, R.string.settings_recycle_bin),
-    BLOCK_LIST(SettingsSection.MESSAGES, R.string.settings_block_list),
+    ARCHIVED(SettingsSection.MESSAGES, R.string.settings_archived, heading = SettingsHeading.ARCHIVE_BLOCKING),
+    RECYCLE_BIN(SettingsSection.MESSAGES, R.string.settings_recycle_bin, heading = SettingsHeading.ARCHIVE_BLOCKING),
+    BLOCK_LIST(SettingsSection.MESSAGES, R.string.settings_block_list, heading = SettingsHeading.ARCHIVE_BLOCKING),
 
     // Muted senders: the quiet middle between normal delivery and blocking
     // (messages arrive, nothing notifies). Directly under the block list it
     // is the gentler sibling of.
-    MUTED_SENDERS(SettingsSection.MESSAGES, R.string.settings_muted_senders),
-
-    // Launcher shortcuts (GitHub #81): whether pinned and recent
-    // conversations appear under a long-press of the app icon. Right after
-    // the block and mute lists because those two decide what this surface
-    // may ever show - a blocked or muted sender is never a shortcut.
-    CONVERSATION_SHORTCUTS(SettingsSection.MESSAGES, R.string.settings_conversation_shortcuts),
+    MUTED_SENDERS(SettingsSection.MESSAGES, R.string.settings_muted_senders, heading = SettingsHeading.ARCHIVE_BLOCKING),
 
     // The signature is part of how a message is sent, so it leads the
     // send-behaviour rows.
-    SIGNATURE(SettingsSection.MESSAGES, R.string.settings_signature, formerSectionRes = R.string.settings_section_signature),
-    STRIP_ACCENTS(SettingsSection.MESSAGES, R.string.settings_strip_accents),
+    SIGNATURE(
+        SettingsSection.MESSAGES,
+        R.string.settings_signature,
+        formerSectionRes = R.string.settings_section_signature,
+        heading = SettingsHeading.SENDING,
+    ),
+    STRIP_ACCENTS(SettingsSection.MESSAGES, R.string.settings_strip_accents, heading = SettingsHeading.SENDING),
 
     // Delayed sending (GitHub #40): the toggle, then the delay it gates -
     // both beside STRIP_ACCENTS with the other send-behaviour rows. The
     // delay row is only rendered while the toggle is on (visibleSettingsItems).
-    MMS_SENDING(SettingsSection.MESSAGES, R.string.settings_mms_sending),
-    DELAYED_SEND(SettingsSection.MESSAGES, R.string.settings_delayed_send),
-    DELAYED_SEND_DELAY(SettingsSection.MESSAGES, R.string.settings_delayed_send_delay),
-    SHOW_EXTRACTED_DETAILS(SettingsSection.MESSAGES, R.string.settings_show_transaction_details),
+    MMS_SENDING(SettingsSection.MESSAGES, R.string.settings_mms_sending, heading = SettingsHeading.SENDING),
+    DELAYED_SEND(SettingsSection.MESSAGES, R.string.settings_delayed_send, heading = SettingsHeading.SENDING),
+    DELAYED_SEND_DELAY(SettingsSection.MESSAGES, R.string.settings_delayed_send_delay, heading = SettingsHeading.SENDING),
+
+    // Launcher shortcuts (GitHub #81): whether pinned and recent
+    // conversations appear under a long-press of the app icon. A blocked or
+    // muted sender is never a shortcut.
+    CONVERSATION_SHORTCUTS(SettingsSection.MESSAGES, R.string.settings_conversation_shortcuts, heading = SettingsHeading.CONVERSATIONS),
+    SHOW_EXTRACTED_DETAILS(SettingsSection.MESSAGES, R.string.settings_show_transaction_details, heading = SettingsHeading.CONVERSATIONS),
 
     // Sort by sent vs received time (GitHub #45): a radio row like the
     // other ordering choices; defaults to received so nothing reshuffles.
-    MESSAGE_SORT_ORDER(SettingsSection.MESSAGES, R.string.settings_message_sort_order),
+    MESSAGE_SORT_ORDER(SettingsSection.MESSAGES, R.string.settings_message_sort_order, heading = SettingsHeading.CONVERSATIONS),
 
     // Order of the conversation selection-bar actions (GitHub #61): which
     // of Copy / Delete / More details / Forward / ... sit inline. In
@@ -173,7 +189,7 @@ enum class SettingsItem(
     // sort order), right after them: it is about reading messages, not
     // about the Inbox list. Order only - no hiding, every action stays
     // reachable (ConversationSelectionBarLayout).
-    SELECTION_ACTION_ORDER(SettingsSection.MESSAGES, R.string.settings_selection_action_order),
+    SELECTION_ACTION_ORDER(SettingsSection.MESSAGES, R.string.settings_selection_action_order, heading = SettingsHeading.CONVERSATIONS),
 
     // Direct call (GitHub #99 follow-up): whether the Call button - the
     // conversation title bar's AND the notification's Call action - places
@@ -187,7 +203,7 @@ enum class SettingsItem(
     // conversation control first (the notification action is its mirror),
     // whereas Notifications holds what a notification SHOWS, not what a tap
     // does.
-    DIRECT_CALL(SettingsSection.MESSAGES, R.string.settings_direct_call),
+    DIRECT_CALL(SettingsSection.MESSAGES, R.string.settings_direct_call, heading = SettingsHeading.CONVERSATIONS),
 
     // Sort messages again: re-runs categorisation and extraction over every
     // stored message. It lived in Inbox, but it re-reads MESSAGES - the
@@ -197,7 +213,7 @@ enum class SettingsItem(
     // ACTION (like Clear older OTPs closes the OTP block), not a setting you
     // tune, and the only Messages row with a confirmation dialog and a
     // progress banner.
-    SORT_AGAIN(SettingsSection.MESSAGES, R.string.settings_sort_again),
+    SORT_AGAIN(SettingsSection.MESSAGES, R.string.settings_sort_again, heading = SettingsHeading.MAINTENANCE),
     OTP_AUTO_COPY(SettingsSection.OTP, R.string.settings_otp_auto_copy),
     OTP_AUTO_DELETE(SettingsSection.OTP, R.string.settings_otp_auto_delete),
     OTP_SIZE(SettingsSection.OTP, R.string.settings_otp_size),
