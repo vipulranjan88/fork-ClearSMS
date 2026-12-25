@@ -60,6 +60,11 @@ import app.clearsms.sms.SystemProviderSmsSource
 import app.clearsms.sms.SystemProviderThreadSource
 import app.clearsms.sms.SystemSentSmsSource
 import app.clearsms.sms.TelephonyWriter
+import app.clearsms.telegram.HttpsTelegramTransport
+import app.clearsms.telegram.TelegramApi
+import app.clearsms.telegram.TelegramOutbox
+import app.clearsms.telegram.TelegramStore
+import app.clearsms.telegram.WorkManagerTelegramOutbox
 import app.clearsms.work.BackupDocumentStore
 import app.clearsms.work.RestoreAlarms
 import app.clearsms.work.SafBackupDocumentStore
@@ -101,6 +106,7 @@ annotation class IoDispatcher
 annotation class UiSettingsDataStore
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private val Context.telegramDataStore: DataStore<Preferences> by preferencesDataStore(name = "telegram")
 private val Context.uiPrefsDataStore: DataStore<Preferences> by preferencesDataStore(name = "ui_settings")
 
 /**
@@ -422,6 +428,18 @@ object DataModule {
         dataStore: DataStore<Preferences>,
         json: Json,
     ): ForwardRuleStore = ForwardRuleStore(dataStore, json)
+
+    @Provides
+    @Singleton
+    fun provideTelegramStore(
+        @ApplicationContext context: Context,
+    ): TelegramStore = TelegramStore(context.telegramDataStore)
+
+    @Provides
+    fun provideTelegramApi(): TelegramApi = TelegramApi(HttpsTelegramTransport())
+
+    @Provides
+    fun provideTelegramOutbox(outbox: WorkManagerTelegramOutbox): TelegramOutbox = outbox
 
     /** Test seam for [hotGate] - the contract is pinned by HotGateTest. */
     @androidx.annotation.VisibleForTesting

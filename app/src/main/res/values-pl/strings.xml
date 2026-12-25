@@ -266,7 +266,7 @@
     <string name="onboarding_welcome_body">Twoja skrzynka odbiorcza, uporządkowana. Wiadomości są kategoryzowane, transakcje śledzone, a kody OTP wyróżniane - wszystko na tym urządzeniu. Bez serwerów, bez reklam, bez śledzenia.</string>
     <string name="onboarding_get_started">Zaczynamy</string>
     <string name="onboarding_permissions_title">Uprawnienia</string>
-    <string name="onboarding_permissions_body">Clear SMS potrzebuje dostępu do SMS-ów, aby porządkować wiadomości, oraz do kontaktów, aby rozpoznawać znane Ci osoby. Nic nigdy nie opuszcza Twojego telefonu.</string>
+    <string name="onboarding_permissions_body">Clear SMS potrzebuje dostępu do SMS-ów, aby porządkować wiadomości, oraz do kontaktów, aby rozpoznawać znane Ci osoby. Nic nie opuszcza Twojego telefonu, chyba że tak zdecydujesz.</string>
     <string name="onboarding_grant_permissions">Przyznaj uprawnienia</string>
     <string name="onboarding_default_sms_title">Ustaw Clear SMS jako aplikację SMS</string>
     <string name="onboarding_default_sms_body">Aby odbierać i wysyłać wiadomości, Clear SMS musi być domyślną aplikacją SMS. Możesz to zmienić w każdej chwili.</string>
@@ -536,7 +536,7 @@
     <string name="settings_permissions">Uprawnienia</string>
     <string name="settings_permissions_summary">Dlaczego każde uprawnienie jest potrzebne</string>
     <string name="settings_privacy_policy">Polityka prywatności</string>
-    <string name="settings_privacy_policy_summary">Wszystko pozostaje na Twoim urządzeniu</string>
+    <string name="settings_privacy_policy_summary">Wszystko zostaje na urządzeniu, chyba że to przekażesz</string>
     <string name="settings_licenses">Licencje open source</string>
     <string name="settings_licenses_summary">Biblioteki, z których zbudowano tę aplikację</string>
     <string name="settings_default_finance_filter">Domyślny filtr Finansów</string>
@@ -586,7 +586,7 @@
     <string name="settings_search_close">Zamknij wyszukiwanie</string>
     <string name="settings_search_empty">Brak ustawień pasujących do \u201C%1$s\u201D</string>
     <string name="privacy_ondevice_title">Całe przetwarzanie odbywa się na Twoim urządzeniu</string>
-    <string name="privacy_ondevice_body">Kategoryzacja, wyodrębnianie OTP i analiza transakcji działają wyłącznie na tym telefonie. Clear SMS nie ma serwerów i nie wykonuje żadnych połączeń sieciowych w trakcie działania. Twoje wiadomości nigdy nie są nigdzie przesyłane, udostępniane ani analizowane.</string>
+    <string name="privacy_ondevice_body">Kategoryzacja, wyodrębnianie OTP i analiza transakcji działają wyłącznie na tym telefonie. Clear SMS nie ma serwerów i korzysta z internetu tylko wtedy, gdy połączysz Telegram do automatycznego przekazywania. Poza tym Twoje wiadomości nigdy nie są nigdzie przesyłane, udostępniane ani analizowane.</string>
     <string name="privacy_no_network_title">Bez analityki, bez śledzenia, bez reklam</string>
     <string name="privacy_no_network_body">Aplikacja nie zawiera pakietów analitycznych, raportów o awariach przesyłających dane, platform reklamowych ani usług własnościowych.</string>
     <string name="privacy_backups_title">Kopie zapasowe należą do Ciebie</string>

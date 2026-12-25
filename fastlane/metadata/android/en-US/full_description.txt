@@ -1,4 +1,4 @@
-Clear SMS is an open-source, privacy-first SMS app that automatically organizes your inbox - completely offline, on your device.
+Clear SMS is an open-source, privacy-first SMS app that automatically organizes your inbox on your device.
 
 <b>Smart inbox</b><ul>
 <li>Messages are automatically sorted into Important, Promotional, Personal, OTP and Unknown using a transparent, regex-based rules engine - no ML black box, every rule is human-readable JSON you can inspect and edit.</li>
@@ -27,10 +27,10 @@ Clear SMS is an open-source, privacy-first SMS app that automatically organizes 
 </ul>
 
 <b>Private by design</b><ul>
-<li>No INTERNET permission - no servers, no telemetry, no analytics, no trackers.</li>
+<li>No servers, no telemetry, no analytics, no trackers. Internet is used only if you connect your own Telegram bot for auto-forward.</li>
 <li>No Firebase, no Play Services - pure AOSP compatible.</li>
-<li>Local backup and restore for messages and settings; your data never leaves your device.</li>
-<li>The only network activity is the Android system's own MMS transaction with your carrier - inherent to how MMS works.</li>
+<li>Local backup and restore for messages and settings; your data stays on your device unless you forward it.</li>
+<li>The only other network activity is the Android system's own MMS transaction with your carrier - inherent to how MMS works.</li>
 </ul>
 
 <b>Material You</b> - dynamic color on Android 12+, light/dark/system themes.

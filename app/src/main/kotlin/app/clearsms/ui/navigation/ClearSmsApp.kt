@@ -73,6 +73,7 @@ import app.clearsms.ui.finance.CashScreen
 import app.clearsms.ui.finance.FinanceScreen
 import app.clearsms.ui.forward.AutoForwardScreen
 import app.clearsms.ui.forward.ForwardEditorScreen
+import app.clearsms.ui.forward.TelegramSetupScreen
 import app.clearsms.ui.inbox.ArchivedScreen
 import app.clearsms.ui.inbox.BinScreen
 import app.clearsms.ui.inbox.InboxScreen
@@ -680,13 +681,18 @@ private fun MainScaffold(
                     onBack = { navController.popBackStack() },
                     onAdd = { navController.navigate(Routes.forwardEditor()) },
                     onEdit = { ruleId -> navController.navigate(Routes.forwardEditor(ruleId)) },
+                    onTelegramSetup = { navController.navigate(Routes.TELEGRAM_SETUP) },
                 )
             }
+            composable(Routes.TELEGRAM_SETUP) { TelegramSetupScreen(onBack = { navController.popBackStack() }) }
             composable(
                 route = Routes.FORWARD_EDITOR,
                 arguments = listOf(navArgument("ruleId") { defaultValue = "" }),
             ) {
-                ForwardEditorScreen(onBack = { navController.popBackStack() })
+                ForwardEditorScreen(
+                    onBack = { navController.popBackStack() },
+                    onTelegramSetup = { navController.navigate(Routes.TELEGRAM_SETUP) },
+                )
             }
             composable(Routes.RULES) {
                 RulesScreen(

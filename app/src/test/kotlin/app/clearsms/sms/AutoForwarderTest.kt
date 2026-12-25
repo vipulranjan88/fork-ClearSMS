@@ -38,6 +38,8 @@ class AutoForwarderTest {
             },
             Json,
         )
+    private val telegram = mutableListOf<String>()
+    private var telegramBroken = false
     private var sims = listOf(SimInfo(1, 0, "Airtel"), SimInfo(2, 1, "Jio"))
     private var defaultSim: Int? = 2
     private lateinit var forwarder: AutoForwarder
@@ -58,7 +60,11 @@ class AutoForwarderTest {
 
                 override fun defaultDataSubscriptionId(): Int? = null
             }
-        forwarder = AutoForwarder(store, smsSender, subscriptions)
+        forwarder =
+            AutoForwarder(store, smsSender, subscriptions) { text ->
+                if (telegramBroken) throw IOException("work database")
+                telegram += text
+            }
     }
 
     @After
@@ -137,5 +143,44 @@ class AutoForwarderTest {
             store.save(rule)
             brokenStorage = true
             receive()
+        }
+
+    @Test
+    fun `a Telegram forward queues one copy and sends no SMS`() =
+        runBlocking<Unit> {
+            store.save(rule.copy(recipients = emptyList(), sendingSim = null, viaSms = false, viaTelegram = true))
+            store.save(rule.copy(id = "b", recipients = emptyList(), senders = emptyList(), viaSms = false, viaTelegram = true))
+
+            receive()
+
+            assertThat(telegram).containsExactly("Fwd from VM-HDFCBK: Rs 500 debited")
+            assertThat(gateway.sends).isEmpty()
+        }
+
+    @Test
+    fun `with both ways on, a Telegram problem does not stop the SMS`() =
+        runBlocking<Unit> {
+            store.save(rule.copy(viaTelegram = true))
+            receive()
+            telegramBroken = true
+            receive()
+
+            assertThat(telegram).hasSize(1)
+            assertThat(gateway.sends).hasSize(2)
+        }
+
+    @Test
+    fun `an SMS forward sends nothing to Telegram, nor does a message that does not match or was forwarded`() =
+        runBlocking<Unit> {
+            store.save(rule)
+            store.save(rule.copy(id = "b", senders = listOf("ICICI"), viaTelegram = true))
+            store.save(rule.copy(id = "c", senders = listOf("+15559990000"), viaTelegram = true))
+            store.save(rule.copy(id = "d", senders = listOf("SBI"), viaTelegram = true, enabled = false))
+
+            receive()
+            receive(sender = "+15559990000", body = "Fwd from HDFC: hello")
+            receive(sender = "SBI")
+
+            assertThat(telegram).isEmpty()
         }
 }

@@ -108,6 +108,7 @@ class SwipeDismissSnackbarHostConventionTest {
                 "InboxScreen.kt",
                 "RulesScreen.kt",
                 "SettingsScreen.kt",
+                "TelegramSetupScreen.kt",
             )
     }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ForwardToInbox
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +42,7 @@ import app.clearsms.R
 import app.clearsms.data.forward.ForwardRule
 import app.clearsms.sms.DefaultSmsAppHelper
 import app.clearsms.sms.SimInfo
+import app.clearsms.telegram.TelegramAccount
 import app.clearsms.ui.components.DeleteConfirmationDialog
 import app.clearsms.ui.components.EmptyState
 import app.clearsms.ui.components.TooltipIconButton
@@ -52,6 +54,7 @@ fun AutoForwardScreen(
     onBack: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (String) -> Unit,
+    onTelegramSetup: () -> Unit,
     viewModel: AutoForwardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,6 +94,7 @@ fun AutoForwardScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
+            if (state.loaded) TelegramRow(state.telegram, onClick = onTelegramSetup)
             if (state.loaded && state.rules.isEmpty()) {
                 EmptyState(
                     icon = Icons.AutoMirrored.Outlined.ForwardToInbox,
@@ -103,6 +107,7 @@ fun AutoForwardScreen(
                         ForwardRow(
                             rule = rule,
                             sims = state.sims,
+                            telegramConnected = state.telegram?.connected == true,
                             onClick = { onEdit(rule.id) },
                             onToggle = { viewModel.setEnabled(rule.id, it) },
                             onDelete = { deleting = rule },
@@ -126,10 +131,41 @@ fun AutoForwardScreen(
     }
 }
 
+/** The Telegram connection all forwards share; opens its setup. */
+@Composable
+private fun TelegramRow(
+    account: TelegramAccount?,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        leadingContent = { Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null) },
+        headlineContent = { Text(stringResource(R.string.telegram_title)) },
+        supportingContent = {
+            Column {
+                Text(
+                    when {
+                        account == null -> stringResource(R.string.telegram_not_connected)
+                        !account.connected -> stringResource(R.string.telegram_unfinished)
+                        else -> stringResource(R.string.telegram_connected_to, account.chatName)
+                    },
+                )
+                account?.lastFailure?.let {
+                    Text(
+                        text = stringResource(R.string.telegram_last_failed, errorText(it)),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+    )
+}
+
 @Composable
 private fun ForwardRow(
     rule: ForwardRule,
     sims: List<SimInfo>,
+    telegramConnected: Boolean,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit,
@@ -144,6 +180,12 @@ private fun ForwardRow(
                 if (simMissing) {
                     Text(
                         text = stringResource(R.string.auto_forward_sim_missing),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (rule.viaTelegram && !telegramConnected) {
+                    Text(
+                        text = stringResource(R.string.telegram_rule_not_connected),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -173,7 +215,8 @@ private fun forwardSummary(
     sims: List<SimInfo>,
 ): List<String> =
     buildList {
-        add(stringResource(R.string.auto_forward_row_to, rule.recipients.joinToString()))
+        if (rule.viaSms) add(stringResource(R.string.auto_forward_row_to, rule.recipients.joinToString()))
+        if (rule.viaTelegram) add(stringResource(R.string.auto_forward_row_to, stringResource(R.string.telegram_title)))
         if (rule.senders.isNotEmpty()) add(stringResource(R.string.auto_forward_row_senders, rule.senders.joinToString()))
         if (rule.texts.isNotEmpty()) add(stringResource(R.string.auto_forward_row_texts, rule.texts.joinToString()))
         if (rule.senders.isEmpty() && rule.texts.isEmpty()) add(stringResource(R.string.auto_forward_row_everything))

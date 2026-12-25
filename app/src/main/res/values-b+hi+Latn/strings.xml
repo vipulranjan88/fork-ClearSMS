@@ -268,7 +268,7 @@
     <string name="onboarding_welcome_body">Aapka inbox, organized. Messages categorize hote hain, transactions track hote hain aur OTP saamne aate hain - sab kuch sirf is device par. Koi server nahi, koi ads nahi, koi tracking nahi.</string>
     <string name="onboarding_get_started">Shuru karein</string>
     <string name="onboarding_permissions_title">Permissions</string>
-    <string name="onboarding_permissions_body">Aapke messages organize karne ke liye Clear SMS ko SMS access chahiye, aur jaane-pehchaane logon ko recognize karne ke liye contacts access. Kuch bhi aapke phone se bahar nahi jaata.</string>
+    <string name="onboarding_permissions_body">Aapke messages organize karne ke liye Clear SMS ko SMS access chahiye, aur jaane-pehchaane logon ko recognize karne ke liye contacts access. Jab tak aap khud na chahein, kuch bhi aapke phone se bahar nahi jaata.</string>
     <string name="onboarding_grant_permissions">Permissions dein</string>
     <string name="onboarding_default_sms_title">Clear SMS ko apna SMS app banayein</string>
     <string name="onboarding_default_sms_body">Messages receive aur send karne ke liye Clear SMS aapka default SMS app hona chahiye. Aap kabhi bhi wapas switch kar sakte hain.</string>
@@ -532,7 +532,7 @@
     <string name="settings_permissions">Permissions</string>
     <string name="settings_permissions_summary">Har permission kyun chahiye</string>
     <string name="settings_privacy_policy">Privacy policy</string>
-    <string name="settings_privacy_policy_summary">Sab kuch aapke device par hi rehta hai</string>
+    <string name="settings_privacy_policy_summary">Sab device par rehta hai, jab tak aap forward na karein</string>
     <string name="settings_licenses">Open source licenses</string>
     <string name="settings_licenses_summary">Libraries jinse yeh app bana hai</string>
     <string name="settings_default_finance_filter">Default Finance filter</string>
@@ -582,7 +582,7 @@
     <string name="settings_search_close">Search close karein</string>
     <string name="settings_search_empty">\u201C%1$s\u201D se koi setting match nahi hui</string>
     <string name="privacy_ondevice_title">Sab processing aapke device par hi hoti hai</string>
-    <string name="privacy_ondevice_body">Categorization, OTP extraction aur transaction parsing poori tarah isi phone par chalti hai. Clear SMS ke koi server nahi hain aur yeh chalte waqt koi network call nahi karta. Aapke message kabhi upload, share ya kahin aur analyze nahi kiye jaate.</string>
+    <string name="privacy_ondevice_body">Categorization, OTP extraction aur transaction parsing poori tarah isi phone par chalti hai. Clear SMS ke koi server nahi hain aur yeh internet tabhi use karta hai jab aap auto-forward ke liye Telegram connect karein. Iske alawa aapke message kabhi upload, share ya kahin aur analyze nahi kiye jaate.</string>
     <string name="privacy_no_network_title">Na analytics, na tracking, na ads</string>
     <string name="privacy_no_network_body">App me koi analytics SDK, data bhejne wala crash reporter, advertising framework ya proprietary service nahi hai.</string>
     <string name="privacy_backups_title">Backup aapke hain</string>

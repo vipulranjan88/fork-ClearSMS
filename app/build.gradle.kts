@@ -210,7 +210,8 @@ androidComponents {
 }
 
 // --- Offline guard: no HTTP client may ever ship in the release APK --------
-// The app's core promise is "fully offline, no INTERNET permission". OkHttp
+// The app's only internet use is opt-in Telegram forwarding, through the
+// platform's own HTTPS client (see docs/auto-forward.md); no library may add more. OkHttp
 // used to ride in transitively via Coil 2 and put 100+ dead network classes
 // in the dex - contradicting that promise to anyone who unzips the APK and
 // plausibly tripping heuristic AV engines. This task scans every classes*.dex
@@ -248,8 +249,8 @@ abstract class CheckApkNoHttpClientTask : DefaultTask() {
         check(dexSeen > 0) { "APK contained no classes*.dex - verification impossible" }
         if (offenders.isNotEmpty()) {
             throw GradleException(
-                "HTTP-client classes found in the release APK - this app is offline by design " +
-                    "(no INTERNET permission), so no HTTP client may ship:\n  " +
+                "HTTP-client classes found in the release APK - only opt-in Telegram forwarding may use " +
+                    "the internet, through the platform's client, so no HTTP library may ship:\n  " +
                     offenders.joinToString("\n  ") +
                     "\nIf a dependency dragged one in, exclude it or use a network-free variant " +
                     "(Coil 3 core, not coil-network-okhttp).",

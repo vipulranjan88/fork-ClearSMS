@@ -12,6 +12,8 @@ import app.clearsms.di.IoDispatcher
 import app.clearsms.sms.SimInfo
 import app.clearsms.sms.SimSelector
 import app.clearsms.sms.SubscriptionSource
+import app.clearsms.telegram.TelegramAccount
+import app.clearsms.telegram.TelegramStore
 import app.clearsms.ui.composemsg.ContactSuggestion
 import app.clearsms.ui.composemsg.ContactSuggestions
 import app.clearsms.ui.composemsg.contactSuggestionFeed
@@ -34,6 +36,11 @@ import javax.inject.Inject
 
 /** Why a forward could not be saved. */
 sealed interface ForwardEditorError {
+    /** Neither SMS nor Telegram is chosen. */
+    data object NoWay : ForwardEditorError
+
+    data object TelegramNotConnected : ForwardEditorError
+
     data object NoRecipient : ForwardEditorError
 
     data class InvalidRecipient(
@@ -52,6 +59,8 @@ data class ForwardEditorState(
     val isNew: Boolean = true,
     val sims: List<SimInfo> = emptyList(),
     val name: String = "",
+    val viaSms: Boolean = true,
+    val viaTelegram: Boolean = false,
     val recipients: List<String> = emptyList(),
     val senders: List<String> = emptyList(),
     val texts: List<String> = emptyList(),
@@ -69,7 +78,7 @@ data class ForwardEditorState(
 
     /** The chosen SIM is known not to be in the phone. */
     val sendingSimMissing: Boolean
-        get() = sendingSim != null && sims.isNotEmpty() && sims.none { it.subscriptionId == sendingSim }
+        get() = viaSms && sendingSim != null && sims.isNotEmpty() && sims.none { it.subscriptionId == sendingSim }
 
     val receivingSimMissing: Boolean
         get() = receivingSim != null && sims.none { it.subscriptionId == receivingSim }
@@ -88,6 +97,7 @@ class ForwardEditorViewModel
         @ApplicationContext private val context: Context,
         private val store: ForwardRuleStore,
         private val subscriptions: SubscriptionSource,
+        private val telegram: TelegramStore,
         contactSuggestions: ContactSuggestions,
         @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     ) : ViewModel() {
@@ -96,6 +106,10 @@ class ForwardEditorViewModel
         private var original: ForwardRule? = null
 
         val uiState: StateFlow<ForwardEditorState> = state.asStateFlow()
+
+        /** The Telegram connection, which may be made while this forward is being edited. */
+        val telegramAccount: StateFlow<TelegramAccount?> =
+            telegram.account.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
         val recipientSuggestions = suggestionsFor(contactSuggestions) { it.recipientInput }
         val senderSuggestions = suggestionsFor(contactSuggestions) { it.senderInput }
@@ -115,6 +129,8 @@ class ForwardEditorViewModel
                         isNew = rule == null,
                         sims = sims,
                         name = rule?.name ?: defaultName(rules),
+                        viaSms = rule?.viaSms ?: true,
+                        viaTelegram = rule?.viaTelegram ?: false,
                         recipients = rule?.recipients.orEmpty(),
                         senders = rule?.senders.orEmpty(),
                         texts = rule?.texts.orEmpty(),
@@ -125,6 +141,10 @@ class ForwardEditorViewModel
         }
 
         fun onNameChange(value: String) = edit { it.copy(name = value) }
+
+        fun onViaSmsChange(on: Boolean) = edit { it.copy(viaSms = on) }
+
+        fun onViaTelegramChange(on: Boolean) = edit { it.copy(viaTelegram = on) }
 
         fun onReceivingSimChange(subscriptionId: Int?) = edit { it.copy(receivingSim = subscriptionId) }
 
@@ -156,13 +176,16 @@ class ForwardEditorViewModel
 
         fun save() {
             if (!state.value.loaded || state.value.saving || state.value.saved) return
-            edit { it.withRecipientInput().withSenderInput().withTextInput() }
+            // Numbers count only with SMS on: hidden ones must not block saving.
+            edit { (if (it.viaSms) it.withRecipientInput() else it).withSenderInput().withTextInput() }
             val draft = state.value
             if (draft.error != null) return
             val error =
                 when {
-                    draft.recipients.isEmpty() -> ForwardEditorError.NoRecipient
-                    draft.sendingSimMissing || (draft.dualSim && draft.sendingSim == null) -> ForwardEditorError.NoSendingSim
+                    !draft.viaSms && !draft.viaTelegram -> ForwardEditorError.NoWay
+                    draft.viaSms && draft.recipients.isEmpty() -> ForwardEditorError.NoRecipient
+                    draft.sendingSimMissing -> ForwardEditorError.NoSendingSim
+                    draft.viaSms && draft.dualSim && draft.sendingSim == null -> ForwardEditorError.NoSendingSim
                     else -> null
                 }
             if (error != null) {
@@ -171,16 +194,22 @@ class ForwardEditorViewModel
             }
             state.update { it.copy(saving = true) }
             viewModelScope.launch(ioDispatcher) {
+                if (draft.viaTelegram && telegram.account.first()?.connected != true) {
+                    state.update { it.copy(saving = false, error = ForwardEditorError.TelegramNotConnected) }
+                    return@launch
+                }
                 val rule =
                     ForwardRule(
                         id = original?.id ?: UUID.randomUUID().toString(),
                         name = draft.name.trim().ifEmpty { defaultName(store.rules.first()) },
-                        recipients = draft.recipients,
+                        recipients = if (draft.viaSms) draft.recipients else emptyList(),
                         receivingSim = draft.receivingSim,
-                        sendingSim = draft.sendingSim,
+                        sendingSim = draft.sendingSim.takeIf { draft.viaSms },
                         senders = draft.senders,
                         texts = draft.texts,
                         enabled = original?.enabled ?: true,
+                        viaSms = draft.viaSms,
+                        viaTelegram = draft.viaTelegram,
                     )
                 val result = store.save(rule)
                 state.update {

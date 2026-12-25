@@ -258,7 +258,7 @@
     <string name="onboarding_welcome_body">आपका इनबॉक्स, व्यवस्थित। संदेश श्रेणियों में बंटते हैं, लेन-देन ट्रैक होते हैं और OTP सामने आते हैं - पूरी तरह इसी डिवाइस पर। न सर्वर, न विज्ञापन, न ट्रैकिंग।</string>
     <string name="onboarding_get_started">शुरू करें</string>
     <string name="onboarding_permissions_title">अनुमतियां</string>
-    <string name="onboarding_permissions_body">आपके संदेश व्यवस्थित करने के लिए Clear SMS को SMS की अनुमति चाहिए, और आपके परिचितों को पहचानने के लिए संपर्कों की अनुमति। कुछ भी कभी आपके फ़ोन से बाहर नहीं जाता।</string>
+    <string name="onboarding_permissions_body">आपके संदेश व्यवस्थित करने के लिए Clear SMS को SMS की अनुमति चाहिए, और आपके परिचितों को पहचानने के लिए संपर्कों की अनुमति। जब तक आप खुद न चाहें, कुछ भी आपके फ़ोन से बाहर नहीं जाता।</string>
     <string name="onboarding_grant_permissions">अनुमतियां दें</string>
     <string name="onboarding_default_sms_title">Clear SMS को अपना SMS ऐप बनाएं</string>
     <string name="onboarding_default_sms_body">संदेश पाने और भेजने के लिए Clear SMS आपका डिफ़ॉल्ट SMS ऐप होना चाहिए। आप कभी भी वापस बदल सकते हैं।</string>
@@ -522,7 +522,7 @@
     <string name="settings_permissions">अनुमतियां</string>
     <string name="settings_permissions_summary">हर अनुमति क्यों ज़रूरी है</string>
     <string name="settings_privacy_policy">गोपनीयता नीति</string>
-    <string name="settings_privacy_policy_summary">सब कुछ आपके डिवाइस पर ही रहता है</string>
+    <string name="settings_privacy_policy_summary">सब कुछ डिवाइस पर रहता है, जब तक आप फ़ॉरवर्ड न करें</string>
     <string name="settings_licenses">ओपन सोर्स लाइसेंस</string>
     <string name="settings_licenses_summary">वे लाइब्रेरी जिनसे यह ऐप बना है</string>
     <string name="settings_default_finance_filter">डिफ़ॉल्ट फ़ाइनेंस फ़िल्टर</string>
@@ -572,7 +572,7 @@
     <string name="settings_search_close">खोज बंद करें</string>
     <string name="settings_search_empty">\u201C%1$s\u201D से मेल खाती कोई सेटिंग नहीं</string>
     <string name="privacy_ondevice_title">सारी प्रोसेसिंग आपके डिवाइस पर होती है</string>
-    <string name="privacy_ondevice_body">वर्गीकरण, OTP निकालना और लेन-देन पार्स करना पूरी तरह इसी फ़ोन पर होता है। Clear SMS के कोई सर्वर नहीं हैं और यह चलते समय कोई नेटवर्क कॉल नहीं करता। आपके संदेश कभी भी कहीं और अपलोड, शेयर या विश्लेषित नहीं किए जाते।</string>
+    <string name="privacy_ondevice_body">वर्गीकरण, OTP निकालना और लेन-देन पार्स करना पूरी तरह इसी फ़ोन पर होता है। Clear SMS के कोई सर्वर नहीं हैं और यह इंटरनेट का उपयोग तभी करता है जब आप ऑटो-फ़ॉरवर्ड के लिए Telegram कनेक्ट करें। इसके अलावा आपके संदेश कभी भी कहीं और अपलोड, शेयर या विश्लेषित नहीं किए जाते।</string>
     <string name="privacy_no_network_title">न एनालिटिक्स, न ट्रैकिंग, न विज्ञापन</string>
     <string name="privacy_no_network_body">ऐप में कोई एनालिटिक्स SDK, डेटा भेजने वाले क्रैश रिपोर्टर, विज्ञापन फ़्रेमवर्क या प्रोप्राइटरी सेवाएं नहीं हैं।</string>
     <string name="privacy_backups_title">बैकअप आपके हैं</string>

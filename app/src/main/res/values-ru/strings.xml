@@ -266,7 +266,7 @@
     <string name="onboarding_welcome_body">Ваши входящие в порядке. Сообщения распределяются по категориям, транзакции отслеживаются, OTP выводятся на видное место - всё только на этом устройстве. Без серверов, рекламы и слежки.</string>
     <string name="onboarding_get_started">Начать</string>
     <string name="onboarding_permissions_title">Разрешения</string>
-    <string name="onboarding_permissions_body">Clear SMS нужен доступ к SMS, чтобы упорядочить сообщения, и доступ к контактам, чтобы узнавать знакомых вам людей. Ничто никогда не покидает ваш телефон.</string>
+    <string name="onboarding_permissions_body">Clear SMS нужен доступ к SMS, чтобы упорядочить сообщения, и доступ к контактам, чтобы узнавать знакомых вам людей. Ничто не покидает ваш телефон, если вы сами этого не захотите.</string>
     <string name="onboarding_grant_permissions">Дать разрешения</string>
     <string name="onboarding_default_sms_title">Сделать Clear SMS вашим SMS-приложением</string>
     <string name="onboarding_default_sms_body">Чтобы получать и отправлять сообщения, Clear SMS должно быть SMS-приложением по умолчанию. Вы можете вернуться к умолчаниям в любой момент.</string>
@@ -536,7 +536,7 @@
     <string name="settings_permissions">Разрешения</string>
     <string name="settings_permissions_summary">Зачем нужно каждое разрешение</string>
     <string name="settings_privacy_policy">Политика конфиденциальности</string>
-    <string name="settings_privacy_policy_summary">Всё остаётся на вашем устройстве</string>
+    <string name="settings_privacy_policy_summary">Всё остаётся на устройстве, если вы это не пересылаете</string>
     <string name="settings_licenses">Лицензии открытого ПО</string>
     <string name="settings_licenses_summary">Библиотеки, на которых построено приложение</string>
     <string name="settings_default_finance_filter">Фильтр «Финансов» по умолчанию</string>
@@ -586,7 +586,7 @@
     <string name="settings_search_close">Закрыть поиск</string>
     <string name="settings_search_empty">Нет настроек по запросу \u201C%1$s\u201D</string>
     <string name="privacy_ondevice_title">Вся обработка происходит на вашем устройстве</string>
-    <string name="privacy_ondevice_body">Категоризация, извлечение OTP и разбор транзакций выполняются целиком на этом телефоне. У Clear SMS нет серверов, и во время работы приложение не выполняет сетевых запросов. Ваши сообщения никогда не загружаются, не передаются и не анализируются где-либо ещё.</string>
+    <string name="privacy_ondevice_body">Категоризация, извлечение OTP и разбор транзакций выполняются целиком на этом телефоне. У Clear SMS нет серверов, а интернет используется, только если вы подключите Telegram для автопересылки. В остальном ваши сообщения никогда не загружаются, не передаются и не анализируются где-либо ещё.</string>
     <string name="privacy_no_network_title">Без аналитики, слежения и рекламы</string>
     <string name="privacy_no_network_body">В приложении нет ни SDK аналитики, ни систем отчётов о сбоях, передающих данные, ни рекламных фреймворков, ни проприетарных сервисов.</string>
     <string name="privacy_backups_title">Резервные копии принадлежат вам</string>

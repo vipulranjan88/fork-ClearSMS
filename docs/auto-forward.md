@@ -1,7 +1,7 @@
 # Auto-forward: plan and design
 
-Sends a copy of chosen incoming SMS to one or more other numbers. Off until the
-user creates a forward. Lives at *Settings → Auto-forward*.
+Sends a copy of chosen incoming SMS to one or more other numbers, to the user's
+Telegram, or both. Off until the user creates a forward. Lives at *Settings → Auto-forward*.
 
 ## What the user asked for, and where it is answered
 
@@ -32,6 +32,27 @@ user creates a forward. Lives at *Settings → Auto-forward*.
 - **Visible.** Copies go through the normal send path, so each one appears in the
   conversation with that number with its sent/failed status and retry.
 - Picture messages (MMS) are not forwarded.
+
+## Telegram
+
+Each forward has two switches, SMS (on by default) and Telegram. At least one
+must be on to save. Turning SMS off hides and drops the numbers and the SIM.
+
+- **The user's own bot.** Telegram has no other official way for an app to send
+  on its own. One connection serves all forwards.
+- **Linking uses a one-time code.** Anyone can find a bot and write to it, so the
+  app accepts only the private chat that sent the code shown on this phone.
+- **Internet for this alone.** `telegram/TelegramApi.kt` is the only code that
+  opens a connection, to `api.telegram.org`; `TelegramApiTest` enforces it. No
+  HTTP library is added, and redirects are not followed.
+- **The bot key** lives in its own DataStore file: never in a backup, never in a
+  log. It is part of every address, so network exceptions are never logged.
+- **Sending waits for internet** (WorkManager). Passing problems are retried for
+  24 hours; lasting ones show on the Auto-forward screen. A retry after a lost
+  answer can deliver a copy twice, which is better than not at all.
+- **No link previews**, or Telegram would open links from the user's SMS.
+- A copy goes to Telegram even when the message came from a number the same
+  forward sends to: only SMS can loop.
 
 ## Backup
 
