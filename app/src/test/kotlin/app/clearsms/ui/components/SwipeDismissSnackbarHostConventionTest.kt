@@ -104,6 +104,7 @@ class SwipeDismissSnackbarHostConventionTest {
                 "ComposeMessageScreen.kt",
                 "ConversationScreen.kt",
                 "FinanceScreen.kt",
+                "ForwardEditorScreen.kt",
                 "InboxScreen.kt",
                 "RulesScreen.kt",
                 "SettingsScreen.kt",
@@ -193,11 +194,11 @@ class SwipeDismissSnackbarHostConventionTest {
                 .filter { it.readText().contains("floatingActionButton = {") }
                 .toList()
 
-        // RuleWizardScreen also has a FAB but shows no snackbars, so the loop
-        // below skips it; listing all three keeps this honest about the sweep.
+        // RuleWizardScreen and AutoForwardScreen also have a FAB but show no
+        // snackbars, so the loop below skips them; listing all four keeps this honest about the sweep.
         assertWithMessage("the FAB-bearing screens changed - check whether the new one shows snackbars")
             .that(fabScreens.map { it.name }.sorted())
-            .containsExactly("InboxScreen.kt", "RuleWizardScreen.kt", "RulesScreen.kt")
+            .containsExactly("AutoForwardScreen.kt", "InboxScreen.kt", "RuleWizardScreen.kt", "RulesScreen.kt")
 
         for (screen in fabScreens) {
             val source = screen.readText()

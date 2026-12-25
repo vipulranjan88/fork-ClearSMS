@@ -71,6 +71,8 @@ import app.clearsms.ui.diagnostics.DiagnosticsScreen
 import app.clearsms.ui.finance.AccountDetailScreen
 import app.clearsms.ui.finance.CashScreen
 import app.clearsms.ui.finance.FinanceScreen
+import app.clearsms.ui.forward.AutoForwardScreen
+import app.clearsms.ui.forward.ForwardEditorScreen
 import app.clearsms.ui.inbox.ArchivedScreen
 import app.clearsms.ui.inbox.BinScreen
 import app.clearsms.ui.inbox.InboxScreen
@@ -673,6 +675,19 @@ private fun MainScaffold(
             composable(Routes.PRIVACY_POLICY) { PrivacyPolicyScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.PERMISSIONS_INFO) { PermissionsInfoScreen(onBack = { navController.popBackStack() }) }
+            composable(Routes.AUTO_FORWARD) {
+                AutoForwardScreen(
+                    onBack = { navController.popBackStack() },
+                    onAdd = { navController.navigate(Routes.forwardEditor()) },
+                    onEdit = { ruleId -> navController.navigate(Routes.forwardEditor(ruleId)) },
+                )
+            }
+            composable(
+                route = Routes.FORWARD_EDITOR,
+                arguments = listOf(navArgument("ruleId") { defaultValue = "" }),
+            ) {
+                ForwardEditorScreen(onBack = { navController.popBackStack() })
+            }
             composable(Routes.RULES) {
                 RulesScreen(
                     onBack = { navController.popBackStack() },
@@ -717,6 +732,7 @@ private fun String?.toSettingsItem(): SettingsItem? =
 private fun settingsNavigation(navController: NavHostController) =
     SettingsNavigation(
         onManageRules = { navController.navigate(Routes.RULES) },
+        onAutoForward = { navController.navigate(Routes.AUTO_FORWARD) },
         onArchived = { navController.navigate(Routes.ARCHIVED) },
         onRecycleBin = { navController.navigate(Routes.RECYCLE_BIN) },
         onPermissions = { navController.navigate(Routes.PERMISSIONS_INFO) },

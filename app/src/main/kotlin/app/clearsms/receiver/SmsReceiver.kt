@@ -15,6 +15,7 @@ import app.clearsms.diagnostics.DiagField.Companion.label
 import app.clearsms.diagnostics.DiagField.Companion.sender
 import app.clearsms.domain.model.sentTimestampOrNull
 import app.clearsms.notification.IncomingMessageRouter
+import app.clearsms.sms.AutoForwarder
 import app.clearsms.sms.TelephonyWriter
 import app.clearsms.work.ReminderAlarmScheduler
 import dagger.hilt.android.AndroidEntryPoint
@@ -49,6 +50,9 @@ class SmsReceiver : BroadcastReceiver() {
 
     @Inject
     lateinit var reminderAlarmScheduler: ReminderAlarmScheduler
+
+    @Inject
+    lateinit var autoForwarder: AutoForwarder
 
     @Inject
     @ApplicationScope
@@ -156,8 +160,15 @@ class SmsReceiver : BroadcastReceiver() {
         // Duplicate = a concurrent catch-up import committed this provider
         // row first. The import sees the row as post-watermark (it just
         // arrived) and notifies it; notifying here too would double-post.
-        if (ingest.duplicate) return
-        incomingMessageRouter.route(entity)
+        try {
+            if (!ingest.duplicate) incomingMessageRouter.route(entity)
+        } finally {
+            // Last, and for a duplicate too: the import never forwards. A
+            // blocked message (born deleted) is never passed on.
+            if (!entity.isBlockedSender && entity.deletedAt == null) {
+                autoForwarder.onReceived(merged.sender, merged.body, subscriptionId)
+            }
+        }
     }
 
     /**

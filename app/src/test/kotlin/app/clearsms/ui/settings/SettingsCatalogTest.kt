@@ -57,6 +57,7 @@ class SettingsCatalogTest {
                 "Default screen",
                 "Backup & restore",
                 "Manage rules",
+                "Auto-forward",
                 "SMS signature",
                 // Renamed from "Donate": it now also holds a free way to help.
                 "Support",
@@ -65,13 +66,13 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `Default screen, Manage rules and Signature are direct actions, every other entry opens a sub-screen`() {
+    fun `Default screen, Manage rules, Auto-forward and Signature are direct actions, every other entry opens a sub-screen`() {
         val direct = settingsTopLevelEntries().filterIsInstance<SettingsTopLevelEntry.Direct>()
         assertThat(direct.map { it.item })
-            .containsExactly(SettingsItem.DEFAULT_SCREEN, SettingsItem.MANAGE_RULES, SettingsItem.SIGNATURE)
+            .containsExactly(SettingsItem.DEFAULT_SCREEN, SettingsItem.MANAGE_RULES, SettingsItem.AUTO_FORWARD, SettingsItem.SIGNATURE)
             .inOrder()
         assertThat(direct.map { it.section })
-            .containsExactly(SettingsSection.STARTUP, SettingsSection.RULES, SettingsSection.SIGNATURE)
+            .containsExactly(SettingsSection.STARTUP, SettingsSection.RULES, SettingsSection.AUTO_FORWARD, SettingsSection.SIGNATURE)
             .inOrder()
         assertThat(SettingsSection.entries.filter { it.subScreen })
             .containsExactly(
@@ -243,6 +244,7 @@ class SettingsCatalogTest {
                 "Backup location",
             ).inOrder()
         assertThat(bySection["Rules"]).containsExactly("Manage rules")
+        assertThat(bySection["Auto-forward"]).containsExactly("Auto-forward")
         assertThat(bySection["Signature"]).containsExactly("SMS signature")
         // The CATALOG keeps all three rows (PayPal is hidden at render time by
         // PAYPAL_DONATION_ENABLED, see the Support tests below); the free
@@ -317,6 +319,7 @@ class SettingsCatalogTest {
         val newRows =
             listOf(
                 "Default Finance filter",
+                "Auto-forward",
                 // Finance, after Visible pills: opt-in cash wallet (PR #191).
                 "Track cash",
                 "Source code",
@@ -747,6 +750,8 @@ class SettingsCatalogTest {
                 "Outlined.SettingsBackupRestore",
                 "Manage rules",
                 "AutoMirrored.Outlined.Rule",
+                "Auto-forward",
+                "AutoMirrored.Outlined.ForwardToInbox",
                 "SMS signature",
                 "Outlined.Draw",
                 "Support",
@@ -754,7 +759,7 @@ class SettingsCatalogTest {
                 "About",
                 "Outlined.Info",
             )
-        assertThat(byTitle).hasSize(14)
+        assertThat(byTitle).hasSize(15)
     }
 
     @Test

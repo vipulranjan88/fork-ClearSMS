@@ -20,6 +20,7 @@ import app.clearsms.data.db.RekeyThreads
 import app.clearsms.data.db.ReminderDao
 import app.clearsms.data.db.RuleDao
 import app.clearsms.data.db.TransactionDao
+import app.clearsms.data.forward.ForwardRuleStore
 import app.clearsms.data.prefs.DeviceCurrency
 import app.clearsms.data.prefs.HomeCurrency
 import app.clearsms.data.prefs.SettingsRepository
@@ -404,6 +405,7 @@ object DataModule {
         json: Json,
         database: ClearSmsDatabase,
         rulesRevision: RulesRevision,
+        forwardRules: ForwardRuleStore,
     ): SettingsBackupManager =
         SettingsBackupManager(
             dataStore,
@@ -411,7 +413,15 @@ object DataModule {
             BuildConfig.VERSION_NAME,
             RoomUserRuleStore(database, rulesRevision),
             RuleImporter(json),
+            forwardRules,
         )
+
+    @Provides
+    @Singleton
+    fun provideForwardRuleStore(
+        dataStore: DataStore<Preferences>,
+        json: Json,
+    ): ForwardRuleStore = ForwardRuleStore(dataStore, json)
 
     /** Test seam for [hotGate] - the contract is pinned by HotGateTest. */
     @androidx.annotation.VisibleForTesting
