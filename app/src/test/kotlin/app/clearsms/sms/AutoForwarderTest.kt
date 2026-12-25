@@ -9,11 +9,14 @@ import app.clearsms.data.db.ClearSmsDatabase
 import app.clearsms.data.db.DeliveryStatus
 import app.clearsms.data.forward.ForwardRule
 import app.clearsms.data.forward.ForwardRuleStore
+import app.clearsms.telegram.TelegramChat
+import app.clearsms.telegram.TelegramStore
 import app.clearsms.testing.FakeSmsGateway
 import app.clearsms.testing.InMemoryPreferencesDataStore
 import app.clearsms.ui.common.UiPrefs
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -39,6 +42,7 @@ class AutoForwarderTest {
             Json,
         )
     private val telegram = mutableListOf<String>()
+    private val telegramStore = TelegramStore(InMemoryPreferencesDataStore())
     private var telegramBroken = false
     private var sims = listOf(SimInfo(1, 0, "Airtel"), SimInfo(2, 1, "Jio"))
     private var defaultSim: Int? = 2
@@ -61,10 +65,16 @@ class AutoForwarderTest {
                 override fun defaultDataSubscriptionId(): Int? = null
             }
         forwarder =
-            AutoForwarder(store, smsSender, subscriptions) { text ->
-                if (telegramBroken) throw IOException("work database")
-                telegram += text
-            }
+            AutoForwarder(
+                store,
+                smsSender,
+                subscriptions,
+                { text, chats ->
+                    if (telegramBroken) throw IOException("work database")
+                    telegram += "$text -> $chats"
+                },
+                telegramStore,
+            )
     }
 
     @After
@@ -73,9 +83,10 @@ class AutoForwarderTest {
     }
 
     private suspend fun receive(
+        isCode: Boolean = false,
         sender: String = "VM-HDFCBK",
         body: String = "Rs 500 debited",
-    ) = forwarder.onReceived(sender, body, subscriptionId = 2)
+    ) = forwarder.onReceived(sender, body, subscriptionId = 2, isCode)
 
     @Test
     fun `a matching message goes out from the chosen SIM and shows as a sent message`() =
@@ -87,7 +98,7 @@ class AutoForwarderTest {
             val send = gateway.sends.single()
             assertThat(send.destination).isEqualTo("+15550001111")
             assertThat(send.subscriptionId).isEqualTo(1)
-            assertThat(send.parts.joinToString("")).isEqualTo("Fwd from VM-HDFCBK: Rs 500 debited")
+            assertThat(send.parts.joinToString("")).isEqualTo("Fwd from VM-HDFCBK (SIM 2): Rs 500 debited")
             val row = db.messageDao().getAll().single()
             assertThat(row.isOutgoing).isTrue()
             assertThat(row.sender).isEqualTo("+15550001111")
@@ -148,18 +159,20 @@ class AutoForwarderTest {
     @Test
     fun `a Telegram forward queues one copy and sends no SMS`() =
         runBlocking<Unit> {
+            linkChat()
             store.save(rule.copy(recipients = emptyList(), sendingSim = null, viaSms = false, viaTelegram = true))
             store.save(rule.copy(id = "b", recipients = emptyList(), senders = emptyList(), viaSms = false, viaTelegram = true))
 
             receive()
 
-            assertThat(telegram).containsExactly("Fwd from VM-HDFCBK: Rs 500 debited")
+            assertThat(telegram).containsExactly("Fwd from VM-HDFCBK (SIM 2 - Jio): Rs 500 debited -> [42]")
             assertThat(gateway.sends).isEmpty()
         }
 
     @Test
     fun `with both ways on, a Telegram problem does not stop the SMS`() =
         runBlocking<Unit> {
+            linkChat()
             store.save(rule.copy(viaTelegram = true))
             receive()
             telegramBroken = true
@@ -182,5 +195,39 @@ class AutoForwarderTest {
             receive(sender = "SBI")
 
             assertThat(telegram).isEmpty()
+        }
+
+    private suspend fun linkChat() {
+        telegramStore.startLinking("key", "bot")
+        telegramStore.link(telegramStore.account.first()!!, TelegramChat(42, "Asha"))
+    }
+
+    @Test
+    fun `codes are left out where the forward says so, for both ways`() =
+        runBlocking<Unit> {
+            linkChat()
+            store.save(rule.copy(viaTelegram = true, forwardCodes = false))
+            receive(isCode = true)
+            assertThat(gateway.sends).isEmpty()
+            assertThat(telegram).isEmpty()
+
+            receive()
+            assertThat(gateway.sends).hasSize(1)
+            assertThat(telegram).hasSize(1)
+        }
+
+    @Test
+    fun `with one SIM the copy does not name it`() =
+        runBlocking<Unit> {
+            store.save(rule.copy(sendingSim = null))
+            sims = listOf(SimInfo(2, 1, "Jio"))
+            receive()
+
+            assertThat(
+                gateway.sends
+                    .single()
+                    .parts
+                    .joinToString(""),
+            ).isEqualTo("Fwd from VM-HDFCBK: Rs 500 debited")
         }
 }

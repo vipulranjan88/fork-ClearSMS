@@ -16,7 +16,6 @@ import androidx.work.WorkerParameters
 import androidx.work.await
 import androidx.work.workDataOf
 import app.clearsms.R
-import app.clearsms.di.IoDispatcher
 import app.clearsms.diagnostics.Diag
 import app.clearsms.diagnostics.DiagField.Companion.count
 import app.clearsms.diagnostics.DiagField.Companion.label
@@ -24,15 +23,16 @@ import app.clearsms.notification.Channels
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
-/** Takes a copy for the user's Telegram chat; it is sent once there is internet. */
+/** Takes a copy for linked Telegram chats, named by key; it is sent once there is internet. */
 fun interface TelegramOutbox {
-    suspend fun enqueue(text: String)
+    suspend fun enqueue(
+        text: String,
+        chats: List<Long>,
+    )
 }
 
 class WorkManagerTelegramOutbox
@@ -40,21 +40,27 @@ class WorkManagerTelegramOutbox
     constructor(
         @ApplicationContext private val context: Context,
     ) : TelegramOutbox {
-        override suspend fun enqueue(text: String) {
+        override suspend fun enqueue(
+            text: String,
+            chats: List<Long>,
+        ) {
             val now = System.currentTimeMillis()
-            val parts = TelegramForwardWorker.split(text).map { TelegramForwardWorker.request(it, now) }
-            // One after the other, so a long message arrives in order.
-            parts
-                .drop(1)
-                .fold(WorkManager.getInstance(context).beginWith(parts.first())) { chain, part -> chain.then(part) }
-                .enqueue()
-                .await()
+            // Each chat on its own: one that refuses must not hold up the others.
+            for (chat in chats) {
+                val parts = TelegramForwardWorker.split(text).map { TelegramForwardWorker.request(it, chat, now) }
+                // One after the other, so a long message arrives in order.
+                parts
+                    .drop(1)
+                    .fold(WorkManager.getInstance(context).beginWith(parts.first())) { chain, part -> chain.then(part) }
+                    .enqueue()
+                    .await()
+            }
         }
     }
 
 /**
- * Sends one forwarded copy to the linked chat. The key and the chat are read
- * when it runs, so nothing goes out after the user disconnected Telegram.
+ * Sends one forwarded copy to one linked chat. The bot and the chat are read
+ * when it runs, so nothing goes out after the user removed either.
  */
 @HiltWorker
 class TelegramForwardWorker
@@ -63,31 +69,27 @@ class TelegramForwardWorker
         @Assisted appContext: Context,
         @Assisted params: WorkerParameters,
         private val store: TelegramStore,
-        private val api: TelegramApi,
-        @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+        private val sender: TelegramSender,
     ) : CoroutineWorker(appContext, params) {
         override suspend fun doWork(): Result {
             val text = inputData.getString(TEXT) ?: return Result.failure()
             val account = store.account.first()
-            val chatId = account?.chatId
-            if (chatId == null) {
-                Diag.i(TAG, "copy dropped, Telegram is not connected")
+            // Copies queued by the first version of this feature name no chat: there was only one.
+            val key = inputData.getLong(CHAT, account?.chats?.firstOrNull()?.key ?: 0)
+            val chat = account?.chats?.firstOrNull { it.key == key }
+            if (chat == null) {
+                Diag.i(TAG, "copy dropped, its chat is not connected")
                 return Result.failure()
             }
-            val error =
-                when (val result = withContext(ioDispatcher) { api.send(account.token, chatId, text) }) {
-                    is TelegramResult.Ok -> null
-                    is TelegramResult.Failed -> result.error
-                }
+            val error = sender.send(account, chat, text)
             if (error == null) {
                 Diag.i(TAG, "copy sent", count("attempt", runAttemptCount))
-                store.noteResult(account.token, null)
                 return Result.success()
             }
             Diag.w(TAG, "copy not sent", null, label("error", error), count("attempt", runAttemptCount))
             val age = System.currentTimeMillis() - inputData.getLong(QUEUED_AT, 0)
             if (error.temporary && age < GIVE_UP_AFTER_MS) return Result.retry()
-            store.noteResult(account.token, error)
+            store.noteResult(chat.key, error)
             return Result.failure()
         }
 
@@ -107,6 +109,7 @@ class TelegramForwardWorker
         companion object {
             private const val TAG = "TelegramForward"
             private const val TEXT = "text"
+            private const val CHAT = "chat"
             private const val QUEUED_AT = "queuedAt"
             private const val NOTIFICATION_ID = 70_002
             private val GIVE_UP_AFTER_MS = TimeUnit.HOURS.toMillis(24)
@@ -116,10 +119,11 @@ class TelegramForwardWorker
 
             fun request(
                 text: String,
+                chat: Long,
                 queuedAt: Long,
             ): OneTimeWorkRequest =
                 OneTimeWorkRequestBuilder<TelegramForwardWorker>()
-                    .setInputData(workDataOf(TEXT to text, QUEUED_AT to queuedAt))
+                    .setInputData(workDataOf(TEXT to text, CHAT to chat, QUEUED_AT to queuedAt))
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                     .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)

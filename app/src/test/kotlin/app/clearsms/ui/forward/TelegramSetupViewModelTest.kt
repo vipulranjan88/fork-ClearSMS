@@ -3,6 +3,7 @@ package app.clearsms.ui.forward
 import app.clearsms.telegram.HttpAnswer
 import app.clearsms.telegram.TelegramApi
 import app.clearsms.telegram.TelegramError
+import app.clearsms.telegram.TelegramSender
 import app.clearsms.telegram.TelegramStore
 import app.clearsms.testing.InMemoryPreferencesDataStore
 import com.google.common.truth.Truth.assertThat
@@ -47,7 +48,7 @@ class TelegramSetupViewModelTest {
 
     @Test
     fun `key, Start, connected, test, disconnected`() {
-        val setup = TelegramSetupViewModel(store, api, dispatcher)
+        val setup = TelegramSetupViewModel(store, api, TelegramSender(store, api, dispatcher), dispatcher)
         setup.onKeyChange("nonsense")
         setup.submitKey()
         assertThat(setup.state().notice).isEqualTo(TelegramNotice.NotAKey)
@@ -67,10 +68,12 @@ class TelegramSetupViewModelTest {
 
         updates = """[{"message":{"text":"/start $code","chat":{"id":42,"type":"private","first_name":"Asha"}}}]"""
         setup.checkLink(quiet = true)
-        assertThat(account()!!.chatId).isEqualTo(42)
-        assertThat(account()!!.chatName).isEqualTo("Asha")
+        assertThat(setup.state().notice).isEqualTo(TelegramNotice.Linked("Asha"))
+        val chat = account()!!.chats.single()
+        assertThat(chat.id).isEqualTo(42)
+        assertThat(chat.name).isEqualTo("Asha")
 
-        setup.sendTest("hi")
+        setup.sendTest(chat, "hi")
         assertThat(setup.state().notice).isEqualTo(TelegramNotice.TestSent)
         setup.disconnect()
         assertThat(account()).isNull()
@@ -79,7 +82,7 @@ class TelegramSetupViewModelTest {
     @Test
     fun `a refused key is not kept`() {
         status = 401
-        val setup = TelegramSetupViewModel(store, api, dispatcher)
+        val setup = TelegramSetupViewModel(store, api, TelegramSender(store, api, dispatcher), dispatcher)
         setup.onKeyChange(token)
         setup.submitKey()
 

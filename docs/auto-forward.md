@@ -19,6 +19,11 @@ Telegram, or both. Off until the user creates a forward. Lives at *Settings → 
   restored backups never forward anything. Android delivers live SMS only to the
   default SMS app, so the screen says so when Clear SMS is not the default.
 - **Blocked senders and blocked keywords are never forwarded.**
+- **One-time codes are a choice per forward**, on by default. Off leaves out every
+  message the app itself recognises as carrying a code.
+- **The receiving SIM is named** when two SIMs are in the phone: `Fwd from HDFC
+  (SIM 1): ...`. SMS copies give the slot only, because an unusual letter in a
+  carrier's name would make each copy cost more.
 - **One copy per number.** When several forwards match one message, each number
   gets it once, from the first matching forward.
 - **No loops.** A message is never sent back to the number it came from, and a
@@ -39,9 +44,13 @@ Each forward has two switches, SMS (on by default) and Telegram. At least one
 must be on to save. Turning SMS off hides and drops the numbers and the SIM.
 
 - **The user's own bot.** Telegram has no other official way for an app to send
-  on its own. One connection serves all forwards.
+  on its own. One bot serves all forwards; each forward chooses its chats.
 - **Linking uses a one-time code.** Anyone can find a bot and write to it, so the
-  app accepts only the private chat that sent the code shown on this phone.
+  app accepts only a chat that sent the code from this phone's link: the user's
+  own, a group, or one of a person the user sent the link to. Each code links one
+  chat.
+- **A chat has a key of its own.** Telegram gives a group a new id when it is
+  upgraded; forwards refer to the key, so they keep working.
 - **Internet for this alone.** `telegram/TelegramApi.kt` is the only code that
   opens a connection, to `api.telegram.org`; `TelegramApiTest` enforces it. No
   HTTP library is added, and redirects are not followed.

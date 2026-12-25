@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import app.clearsms.data.db.MessageDao
+import app.clearsms.data.db.MessageEntity
 import app.clearsms.data.repository.MessageRepository
 import app.clearsms.di.ApplicationScope
 import app.clearsms.diagnostics.Diag
@@ -13,7 +14,10 @@ import app.clearsms.diagnostics.DiagField.Companion.flag
 import app.clearsms.diagnostics.DiagField.Companion.id
 import app.clearsms.diagnostics.DiagField.Companion.label
 import app.clearsms.diagnostics.DiagField.Companion.sender
+import app.clearsms.domain.model.Category
+import app.clearsms.domain.model.SubCategory
 import app.clearsms.domain.model.sentTimestampOrNull
+import app.clearsms.domain.parser.OtpParser
 import app.clearsms.notification.IncomingMessageRouter
 import app.clearsms.sms.AutoForwarder
 import app.clearsms.sms.TelephonyWriter
@@ -166,10 +170,14 @@ class SmsReceiver : BroadcastReceiver() {
             // Last, and for a duplicate too: the import never forwards. A
             // blocked message (born deleted) is never passed on.
             if (!entity.isBlockedSender && entity.deletedAt == null) {
-                autoForwarder.onReceived(merged.sender, merged.body, subscriptionId)
+                autoForwarder.onReceived(merged.sender, merged.body, subscriptionId, isCode = entity.carriesCode())
             }
         }
     }
+
+    /** Any sign of a one-time code counts: a user's own rule may have filed the message elsewhere. */
+    private fun MessageEntity.carriesCode(): Boolean =
+        category == Category.OTP || subCategory == SubCategory.OTP || extractedOtp != null || OtpParser().parseAnchored(body) != null
 
     /**
      * One decoded PDU (or one merged message).

@@ -11,7 +11,8 @@ class ForwardPlannerTest {
         sender: String = "VM-HDFCBK",
         body: String = "Rs 500 debited",
         sim: Int? = 1,
-    ) = ForwardPlanner.copiesFor(rules.toList(), sender, body, sim)
+        isCode: Boolean = false,
+    ) = ForwardPlanner.copiesFor(rules.toList(), sender, body, sim, isCode)
 
     @Test
     fun `without filters every message is copied to every number, from the chosen SIM`() {
@@ -77,7 +78,7 @@ class ForwardPlannerTest {
 
     @Test
     fun `a forwarded copy is never forwarded again, so two phones cannot loop`() {
-        val copy = ForwardPlanner.copyText("VM-HDFCBK", "Rs 500 debited")
+        val copy = ForwardPlanner.copyText("VM-HDFCBK", "Rs 500 debited", null)
 
         assertThat(copy).isEqualTo("Fwd from VM-HDFCBK: Rs 500 debited")
         assertThat(copies(base, sender = "+15559998888", body = copy)).isEmpty()
@@ -113,5 +114,41 @@ class ForwardPlannerTest {
 
         different.forEach { assertThat(base.isDuplicateOf(it)).isFalse() }
         assertThat(base.copy(senders = listOf("VM-HDFC")).isDuplicateOf(base.copy(senders = listOf("HDFC")))).isFalse()
+    }
+
+    @Test
+    fun `each forward decides about one-time codes, and codes go out unless switched off`() {
+        val without = base.copy(id = "b", recipients = listOf("+15550002222"), forwardCodes = false)
+
+        assertThat(copies(base, without, isCode = true).map { it.recipient }).containsExactly("+15550001111")
+        assertThat(copies(base, without, isCode = false)).hasSize(2)
+        assertThat(base.isDuplicateOf(base.copy(forwardCodes = false))).isFalse()
+    }
+
+    @Test
+    fun `each forward has its own chats, and a chat gets one copy however many match`() {
+        val family = base.copy(viaTelegram = true, telegramChats = listOf(1, 2))
+        val work = base.copy(id = "b", viaTelegram = true, telegramChats = listOf(2, 3))
+        val old = base.copy(id = "c", viaTelegram = true)
+
+        fun chats(
+            vararg rules: ForwardRule,
+            firstChat: Long? = 7,
+            isCode: Boolean = false,
+        ) = ForwardPlanner.telegramChatsFor(rules.toList(), "HDFC", "hello", 1, isCode, firstChat)
+        assertThat(chats(family, work)).containsExactly(1L, 2L, 3L).inOrder()
+        assertThat(chats(old)).containsExactly(7L)
+        assertThat(chats(old, firstChat = null)).isEmpty()
+        assertThat(chats(family.copy(forwardCodes = false), isCode = true)).isEmpty()
+        assertThat(family.isDuplicateOf(family.copy(telegramChats = listOf(2, 1)))).isTrue()
+        assertThat(family.isDuplicateOf(work)).isFalse()
+    }
+
+    @Test
+    fun `a copy names the SIM only when there is one to name, and is still recognised as a copy`() {
+        assertThat(ForwardPlanner.copyText("HDFC", "Hi", null)).isEqualTo("Fwd from HDFC: Hi")
+        val copy = ForwardPlanner.copyText("HDFC", "Hi", "SIM 2 - Jio")
+        assertThat(copy).isEqualTo("Fwd from HDFC (SIM 2 - Jio): Hi")
+        assertThat(copies(base, body = copy)).isEmpty()
     }
 }

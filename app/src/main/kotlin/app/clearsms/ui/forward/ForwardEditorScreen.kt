@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -124,20 +125,32 @@ fun ForwardEditorScreen(
                 checked = state.viaSms,
                 onCheckedChange = viewModel::onViaSmsChange,
             )
-            val chat = telegram?.takeIf { it.connected }
+            val chats = telegram?.chats.orEmpty()
             WayOption(
                 label = stringResource(R.string.telegram_title),
                 detail =
-                    if (chat == null) {
-                        stringResource(R.string.telegram_not_connected)
-                    } else {
-                        stringResource(R.string.telegram_connected_to, chat.chatName)
+                    when (chats.size) {
+                        0 -> stringResource(R.string.telegram_not_connected)
+                        1 -> stringResource(R.string.telegram_connected_to, chats.single().name)
+                        else -> stringResource(R.string.telegram_choose_chats)
                     },
                 checked = state.viaTelegram,
                 onCheckedChange = viewModel::onViaTelegramChange,
             )
-            if (state.viaTelegram && chat == null) {
-                TextButton(onClick = onTelegramSetup) { Text(stringResource(R.string.telegram_connect)) }
+            if (state.viaTelegram) {
+                if (chats.size > 1) {
+                    val chosen = state.chosenChats(telegram)
+                    chats.forEach { chat ->
+                        ChatOption(
+                            label = chatLabel(chat),
+                            checked = chat.key in chosen,
+                            onCheckedChange = { viewModel.onTelegramChatChange(chat.key, it) },
+                        )
+                    }
+                }
+                TextButton(onClick = onTelegramSetup) {
+                    Text(stringResource(if (chats.isEmpty()) R.string.telegram_connect else R.string.telegram_add_chat))
+                }
             }
             if (!state.viaSms && !state.viaTelegram) {
                 Text(
@@ -229,9 +242,25 @@ fun ForwardEditorScreen(
                 onRemove = viewModel::removeText,
             )
 
+            SectionTitle(stringResource(R.string.auto_forward_codes_title))
+            WayOption(
+                label = stringResource(R.string.auto_forward_codes),
+                detail =
+                    stringResource(if (state.forwardCodes) R.string.auto_forward_codes_on else R.string.auto_forward_codes_off),
+                checked = state.forwardCodes,
+                onCheckedChange = viewModel::onForwardCodesChange,
+            )
+
             if (state.forwardsEverything) {
                 Text(
-                    text = stringResource(R.string.auto_forward_everything_warning),
+                    text =
+                        stringResource(
+                            if (state.forwardCodes) {
+                                R.string.auto_forward_everything_warning
+                            } else {
+                                R.string.auto_forward_everything_but_codes_warning
+                            },
+                        ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(top = 16.dp),
@@ -257,6 +286,7 @@ private fun errorText(error: ForwardEditorError): String =
     when (error) {
         ForwardEditorError.NoWay -> stringResource(R.string.auto_forward_error_no_way)
         ForwardEditorError.TelegramNotConnected -> stringResource(R.string.auto_forward_error_telegram)
+        ForwardEditorError.NoChat -> stringResource(R.string.auto_forward_error_no_chat)
         ForwardEditorError.NoRecipient -> stringResource(R.string.auto_forward_error_no_recipient)
         is ForwardEditorError.InvalidRecipient -> stringResource(R.string.auto_forward_error_invalid_recipient, error.entry)
         ForwardEditorError.NoSendingSim -> stringResource(R.string.auto_forward_error_no_sim)
@@ -273,7 +303,26 @@ private fun SectionTitle(text: String) {
     )
 }
 
-/** One way of forwarding, switched on or off by the whole row. */
+@Composable
+private fun ChatOption(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Checkbox),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(text = label, modifier = Modifier.padding(start = 12.dp))
+    }
+}
+
+/** An option switched on or off by its whole row. */
 @Composable
 private fun WayOption(
     label: String,
